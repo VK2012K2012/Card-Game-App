@@ -461,7 +461,7 @@ private fun buildThemeSummary(
     val colorLabel = when {
         systemTheme -> "Dynamic"
         hasCustom -> "Custom"
-        else -> palette?.name ?: "Forest"
+        else -> palette?.title ?: "Forest"
     }
     return "$modeLabel · $colorLabel"
 }
