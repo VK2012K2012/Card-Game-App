@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
@@ -124,9 +126,16 @@ private fun SessionTable(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StatusLine(message: String) {
-    AnimatedContent(targetState = message, label = "sessionStatus") { text ->
+    val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    AnimatedContent(
+        targetState = message,
+        transitionSpec = { fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec) },
+        label = "sessionStatus",
+    ) { text ->
         Text(text, style = MaterialTheme.typography.bodyLarge, color = tableSecondaryTextColor())
     }
 }
@@ -185,7 +194,7 @@ private fun CrazyEightsSession(names: List<String>, onBack: () -> Unit) {
                 cardCount = player.hand.size
             ) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(player.hand, key = { it.id }) { card ->
+                    items(player.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
                         PlayingCardView(
                             card = card,
                             width = 60.dp,
@@ -421,7 +430,7 @@ private fun BlackjackSession(names: List<String>, onBack: () -> Unit) {
                         fontWeight = FontWeight.Bold
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(player.hand, key = { it.id }) { card ->
+                        items(player.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
                             PlayingCardView(card = card, width = 56.dp, height = 82.dp, isSelectable = false)
                         }
                     }

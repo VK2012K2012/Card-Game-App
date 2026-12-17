@@ -1,9 +1,7 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -22,9 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Filled primary action with the same press-morph feel used on the Durak table. */
+/** Filled primary action using official M3 Expressive fast spatial spring physics. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TableFilledAction(
     title: String,
@@ -36,14 +37,14 @@ fun TableFilledAction(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) 22.dp else 34.dp,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
-        label = "tableFilledActionCorner"
+        targetValue = if (pressed) 18.dp else 32.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+        label = "tableFilledActionCorner",
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
-        label = "tableFilledActionPress"
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
+        label = "tableFilledActionPress",
     )
     Button(
         onClick = onClick,
@@ -51,14 +52,17 @@ fun TableFilledAction(
         interactionSource = interactionSource,
         modifier = modifier
             .height(56.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale },
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         shape = RoundedCornerShape(corner),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        )
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        ),
     ) {
         icon?.invoke()
         if (icon != null) Spacer(Modifier.width(8.dp))
@@ -66,7 +70,8 @@ fun TableFilledAction(
     }
 }
 
-/** Outlined secondary action with the same press-morph feel used on the Durak table. */
+/** Outlined secondary action using official M3 Expressive fast spatial spring physics. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TableOutlinedAction(
     title: String,
@@ -77,28 +82,31 @@ fun TableOutlinedAction(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) 22.dp else 34.dp,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
-        label = "tableOutlinedActionCorner"
+        targetValue = if (pressed) 18.dp else 32.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+        label = "tableOutlinedActionCorner",
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
-        label = "tableOutlinedActionPress"
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
+        label = "tableOutlinedActionPress",
     )
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale },
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
         shape = RoundedCornerShape(corner),
     ) {
         Text(title, fontWeight = FontWeight.Bold)
     }
 }
 
-/** Compact chip-style selector used for rank/target pickers (Go Fish) with the same press morph. */
+/** Compact chip-style selector used for rank/target pickers with M3E spring morph. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TableChoiceChip(
     title: String,
@@ -108,19 +116,22 @@ fun TableChoiceChip(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) 10.dp else 18.dp,
-        animationSpec = tween(150, easing = FastOutSlowInEasing),
-        label = "choiceChipCorner"
+        targetValue = if (pressed) 10.dp else if (selected) 14.dp else 20.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+        label = "choiceChipCorner",
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = tween(150, easing = FastOutSlowInEasing),
-        label = "choiceChipPress"
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
+        label = "choiceChipPress",
     )
     Button(
         onClick = onClick,
         interactionSource = interactionSource,
-        modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+        modifier = Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
         shape = RoundedCornerShape(corner),
         colors = if (selected) {
             ButtonDefaults.buttonColors(
@@ -132,7 +143,7 @@ fun TableChoiceChip(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             )
-        }
+        },
     ) {
         Text(title, fontWeight = FontWeight.Bold)
     }

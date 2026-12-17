@@ -17,8 +17,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,7 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +100,7 @@ private enum class SettingsPage {
     ABOUT
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 class MainActivity : ComponentActivity() {
     private val viewModel: GameViewModel by viewModels()
 
@@ -133,11 +134,11 @@ class MainActivity : ComponentActivity() {
             val savedCustomPalette = remember { ThemePreferences.readCustom(appearancePreferences) }
             val savedGoogleSansFlex = remember { appearancePreferences.getBoolean(GOOGLE_SANS_FLEX_KEY, true) }
             val savedVisualStyle = remember { ThemePreferences.readVisualStyle(appearancePreferences) }
-            val stats by viewModel.statsFlow.collectAsState()
-            val history by viewModel.historyFlow.collectAsState()
-            val gameState by viewModel.gameState.collectAsState()
-            val hasRestoredMatch by viewModel.hasRestoredMatch.collectAsState()
-            val selectedCard by viewModel.selectedCard.collectAsState()
+            val stats by viewModel.statsFlow.collectAsStateWithLifecycle()
+            val history by viewModel.historyFlow.collectAsStateWithLifecycle()
+            val gameState by viewModel.gameState.collectAsStateWithLifecycle()
+            val hasRestoredMatch by viewModel.hasRestoredMatch.collectAsStateWithLifecycle()
+            val selectedCard by viewModel.selectedCard.collectAsStateWithLifecycle()
             var destination by remember { mutableStateOf(RootDestination.PLAY) }
             var isInMatch by remember { mutableStateOf(false) }
             var activeCardGame by remember { mutableStateOf<CardGameId?>(null) }
@@ -297,6 +298,9 @@ class MainActivity : ComponentActivity() {
                             if (it != RootDestination.SETTINGS) settingsPage = SettingsPage.DIRECTORY
                         }
                     ) { contentPadding ->
+                        val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                        val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                        val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                         AnimatedContent(
                             targetState = destination to settingsPage,
                             transitionSpec = {
@@ -308,16 +312,19 @@ class MainActivity : ComponentActivity() {
                                         (targetState.first == RootDestination.PLAY && initialState.first != RootDestination.PLAY)
                                 if (isBackNavigation) {
                                     (slideInHorizontally(
-                                        animationSpec = tween(240, easing = FastOutSlowInEasing),
-                                        initialOffsetX = { -it / 12 },
-                                    ) + fadeIn(tween(220, easing = FastOutSlowInEasing))).togetherWith(
+                                        animationSpec = spatialSpec,
+                                        initialOffsetX = { -it / 10 },
+                                    ) + fadeIn(fadeInSpec)).togetherWith(
                                         slideOutHorizontally(
-                                            animationSpec = tween(200, easing = FastOutSlowInEasing),
-                                            targetOffsetX = { it / 12 },
-                                        ) + fadeOut(tween(180))
+                                            animationSpec = spatialSpec,
+                                            targetOffsetX = { it / 10 },
+                                        ) + fadeOut(fadeOutSpec)
                                     )
                                 } else {
-                                    fadeIn(tween(220, easing = FastOutSlowInEasing)).togetherWith(fadeOut(tween(160)))
+                                    (slideInHorizontally(
+                                        animationSpec = spatialSpec,
+                                        initialOffsetX = { it / 14 },
+                                    ) + fadeIn(fadeInSpec)).togetherWith(fadeOut(fadeOutSpec))
                                 }
                             },
                             label = "rootDestination"

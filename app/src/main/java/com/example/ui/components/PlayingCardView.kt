@@ -1,9 +1,8 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.example.durak.model.Card
 import com.example.ui.theme.TrumpGold
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlayingCardView(
     card: Card,
@@ -46,37 +45,27 @@ fun PlayingCardView(
     isSelectable: Boolean = true,
     onClick: (() -> Unit)? = null
 ) {
+    val spatialDpSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val spatialFloatSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val lift by animateDpAsState(
-        targetValue = if (isSelected) 6.dp else 0.dp,
-        animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "cardLift"
+        targetValue = if (isSelected) 8.dp else 0.dp,
+        animationSpec = spatialDpSpec,
+        label = "cardLift",
     )
     val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.02f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.84f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "cardScale"
+        targetValue = if (isSelected) 1.04f else 1f,
+        animationSpec = spatialFloatSpec,
+        label = "cardScale",
     )
     val rotation by animateFloatAsState(
-        targetValue = if (isSelected) -0.6f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.86f,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "cardRotation"
+        targetValue = if (isSelected) -1.2f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
+        label = "cardRotation",
     )
-    val shadowElevation by animateDpAsState(
-        targetValue = if (isSelected) 3.dp else 1.dp,
-        animationSpec = spring(
-            dampingRatio = 0.86f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "cardShadow"
+    val elevationDp by animateDpAsState(
+        targetValue = if (isSelected) 6.dp else 1.dp,
+        animationSpec = spatialDpSpec,
+        label = "cardShadow",
     )
     val shape = RoundedCornerShape(12.dp)
     val borderColor = when {
@@ -98,13 +87,12 @@ fun PlayingCardView(
                 scaleX = scale
                 scaleY = scale
                 rotationZ = rotation
+                shadowElevation = elevationDp.toPx()
+                this.shape = shape
+                clip = false
+                ambientShadowColor = Color.Black.copy(alpha = 0.14f)
+                spotShadowColor = Color.Black.copy(alpha = 0.18f)
             }
-            .shadow(
-                elevation = shadowElevation,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.12f),
-                spotColor = Color.Black.copy(alpha = 0.16f),
-            )
             .clip(shape)
             .border(borderWidth, borderColor, shape)
             .then(

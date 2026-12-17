@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -8,12 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -70,7 +71,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
@@ -105,6 +105,7 @@ private enum class SettingsSection(val title: String, val supportingText: String
     DIFFICULTY("Bot difficulty", "Choose how sharply local bots play")
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeHubScreen(
     stats: GameStatsEntity,
@@ -127,18 +128,17 @@ fun HomeHubScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         if (visualStyle == AppVisualStyle.MATERIAL_3_EXPRESSIVE) {
-            val blurRadius = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 34.dp else 0.dp
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 64.dp, end = 10.dp)
-                    .size(210.dp)
-                    .blur(blurRadius)
+                    .padding(top = 48.dp)
+                    .size(260.dp)
                     .background(
                         brush = Brush.radialGradient(
                             listOf(
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f),
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0f),
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f),
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.05f),
+                                Color.Transparent,
                             ),
                         ),
                         shape = CircleShape,
@@ -147,14 +147,14 @@ fun HomeHubScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 8.dp, bottom = 150.dp)
-                    .size(156.dp)
-                    .blur(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 28.dp else 0.dp)
+                    .padding(bottom = 132.dp)
+                    .size(210.dp)
                     .background(
                         brush = Brush.radialGradient(
                             listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.03f),
+                                Color.Transparent,
                             ),
                         ),
                         shape = CircleShape,
@@ -283,34 +283,36 @@ fun HomeHubScreen(
                             }
                             val leadingActive = leadingPressed || leadingClickPulse
                             val trailingActive = trailingPressed || trailingClickPulse
+                            val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                            val fastSpatialDp = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
                             val leadingScale by animateFloatAsState(
                                 targetValue = if (leadingActive) 0.96f else 1f,
-                                animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                animationSpec = fastSpatialFloat,
                                 label = "leadingButtonPress"
                             )
                             val trailingScale by animateFloatAsState(
                                 targetValue = if (trailingActive) 0.96f else 1f,
-                                animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                animationSpec = fastSpatialFloat,
                                 label = "trailingButtonPress"
                             )
                             val leadingOuterCorner by animateDpAsState(
-                                targetValue = if (leadingActive) 24.dp else 38.dp,
-                                animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                targetValue = if (leadingActive) 22.dp else 36.dp,
+                                animationSpec = fastSpatialDp,
                                 label = "leadingButtonOuterCorner"
                             )
                             val leadingInnerCorner by animateDpAsState(
                                 targetValue = if (leadingActive) 8.dp else 14.dp,
-                                animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                animationSpec = fastSpatialDp,
                                 label = "leadingButtonInnerCorner"
                             )
                             val trailingOuterCorner by animateDpAsState(
-                                targetValue = if (trailingActive) 24.dp else 38.dp,
-                                animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                targetValue = if (trailingActive) 22.dp else 36.dp,
+                                animationSpec = fastSpatialDp,
                                 label = "trailingButtonOuterCorner"
                             )
                             val trailingInnerCorner by animateDpAsState(
                                 targetValue = if (trailingActive) 8.dp else 14.dp,
-                                animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                animationSpec = fastSpatialDp,
                                 label = "trailingButtonInnerCorner"
                             )
                                 Row(
@@ -392,14 +394,18 @@ fun HomeHubScreen(
                                 }
                                 }
                             }
+                            val menuSizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+                            val menuOffsetSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                            val menuFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                            val menuFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                             AnimatedVisibility(
                                 visible = modeMenuExpanded,
-                                enter = fadeIn(tween(180)) + expandVertically(
-                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                enter = fadeIn(menuFadeIn) + expandVertically(
+                                    animationSpec = menuSizeSpec,
                                     expandFrom = Alignment.Top
                                 ),
-                                exit = fadeOut(tween(120)) + shrinkVertically(
-                                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                exit = fadeOut(menuFadeOut) + shrinkVertically(
+                                    animationSpec = menuSizeSpec,
                                     shrinkTowards = Alignment.Top
                                 )
                             ) {
@@ -409,21 +415,21 @@ fun HomeHubScreen(
                                         if (targetState == null) {
                                             (slideInHorizontally(
                                                 initialOffsetX = { -it },
-                                                animationSpec = tween(240, easing = FastOutSlowInEasing)
-                                            ) + fadeIn(tween(180))) togetherWith
+                                                animationSpec = menuOffsetSpec
+                                            ) + fadeIn(menuFadeIn)) togetherWith
                                                 (slideOutHorizontally(
                                                     targetOffsetX = { it },
-                                                    animationSpec = tween(200, easing = FastOutSlowInEasing)
-                                                ) + fadeOut(tween(120)))
+                                                    animationSpec = menuOffsetSpec
+                                                ) + fadeOut(menuFadeOut))
                                         } else {
                                             (slideInHorizontally(
                                                 initialOffsetX = { it },
-                                                animationSpec = tween(240, easing = FastOutSlowInEasing)
-                                            ) + fadeIn(tween(180))) togetherWith
+                                                animationSpec = menuOffsetSpec
+                                            ) + fadeIn(menuFadeIn)) togetherWith
                                                 (slideOutHorizontally(
                                                     targetOffsetX = { -it },
-                                                    animationSpec = tween(200, easing = FastOutSlowInEasing)
-                                                ) + fadeOut(tween(120)))
+                                                    animationSpec = menuOffsetSpec
+                                                ) + fadeOut(menuFadeOut))
                                         }
                                     },
                                     label = "settingsListDetailTransition"
@@ -679,6 +685,7 @@ private fun ModePill(label: String, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MorphAction(
     title: String,
@@ -693,13 +700,13 @@ private fun MorphAction(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) 22.dp else 34.dp,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 18.dp else 32.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
         label = "cornerMorph"
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
         label = "pressScale"
     )
     val shape = RoundedCornerShape(corner)
@@ -805,14 +812,19 @@ private fun SetupGroup(title: String, content: @Composable androidx.compose.foun
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.SetupOption(label: String, selected: Boolean, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val corner by animateDpAsState(if (pressed) 10.dp else 18.dp, label = "choiceMorph")
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 10.dp else 18.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+        label = "choiceMorph"
+    )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = tween(150, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
         label = "choicePress"
     )
     val shape = RoundedCornerShape(corner)

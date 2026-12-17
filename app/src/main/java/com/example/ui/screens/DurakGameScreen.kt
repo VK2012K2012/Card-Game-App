@@ -1,16 +1,14 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.unit.Dp
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -83,6 +81,7 @@ import com.example.ui.components.TableFeltBackground
 import com.example.ui.theme.ExpressiveCorners
 import com.example.ui.theme.TrumpGold
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DurakGameScreen(
     gameState: DurakGameState,
@@ -198,6 +197,7 @@ private fun OpponentRail(gameState: DurakGameState) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GameTable(gameState: DurakGameState, modifier: Modifier) {
     Column(
@@ -226,7 +226,7 @@ private fun GameTable(gameState: DurakGameState, modifier: Modifier) {
             ) {
                 Crossfade(
                     targetState = gameState.tablePairs,
-                    animationSpec = tween(260),
+                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
                     label = "tablePairsTransition"
                 ) { pairs ->
                     if (pairs.isEmpty()) {
@@ -323,8 +323,12 @@ private fun AdaptiveTablePairs(pairs: List<TablePair>) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AnimatedTablePair(pair: TablePair, cardWidth: Dp, cardHeight: Dp) {
+    val spatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -333,10 +337,10 @@ private fun AnimatedTablePair(pair: TablePair, cardWidth: Dp, cardHeight: Dp) {
             .padding(vertical = 8.dp)
     ) {
         PlayingCardView(pair.attackCard, width = cardWidth, height = cardHeight, isSelectable = false)
-        AnimatedVisibility(
+        CapturedAnimatedVisibility(
             visible = pair.defenseCard != null,
-            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.82f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
-            exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.82f, animationSpec = tween(140))
+            enter = fadeIn(fadeInSpec) + scaleIn(initialScale = 0.82f, animationSpec = spatialFloat),
+            exit = fadeOut(fadeOutSpec) + scaleOut(targetScale = 0.82f, animationSpec = fadeOutSpec)
         ) {
             pair.defenseCard?.let {
                 PlayingCardView(it, width = cardWidth, height = cardHeight, isSelectable = false)
@@ -550,6 +554,7 @@ private fun ExplicitMatchActions(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AnimatedOutlinedAction(
     onClick: () -> Unit,
@@ -560,13 +565,13 @@ private fun AnimatedOutlinedAction(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) 22.dp else 34.dp,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 18.dp else 32.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
         label = "outlinedActionCorner"
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
         label = "outlinedActionPress"
     )
     OutlinedButton(
@@ -585,6 +590,7 @@ private fun AnimatedOutlinedAction(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PrimaryAction(
     title: String,
@@ -595,13 +601,13 @@ private fun PrimaryAction(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) 22.dp else 34.dp,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 18.dp else 32.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
         label = "matchActionCorner"
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
         label = "matchActionPress"
     )
     Button(

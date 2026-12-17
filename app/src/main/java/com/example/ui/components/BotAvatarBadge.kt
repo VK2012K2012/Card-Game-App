@@ -2,7 +2,8 @@ package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.durak.model.Player
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BotAvatarBadge(
     player: Player,
@@ -38,13 +40,13 @@ fun BotAvatarBadge(
     }
     val animatedBorderColor by animateColorAsState(
         targetValue = borderColor,
-        animationSpec = tween(220),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
         label = "botRoleBorder"
     )
 
     Surface(
         modifier = modifier
-            .animateContentSize()
+            .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>())
             .border(
                 width = if (isCurrentTurn) 2.dp else 1.dp,
                 color = animatedBorderColor,

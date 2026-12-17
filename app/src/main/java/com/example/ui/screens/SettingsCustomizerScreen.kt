@@ -9,10 +9,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -164,6 +165,7 @@ fun SettingsCustomizerScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DesignCustomizationScreen(
     currentMode: ThemeMode,
@@ -261,7 +263,7 @@ fun DesignCustomizationScreen(
                     AnimatedContent(
                         targetState = showCustom,
                         transitionSpec = {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(120)) using
+                            fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) using
                                 androidx.compose.animation.SizeTransform(clip = false)
                         },
                         label = "accentColorModeTransition",
@@ -497,39 +499,42 @@ private fun SettingsPaletteTile(
         entered = true
     }
 
+    val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val defaultSpatialFloat = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val fastEffectsColor = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
     val emphasis by animateFloatAsState(
         targetValue = if (!hasSelection || selected) 1f else 0.86f,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
         label = "paletteTileEmphasis",
     )
     val entryScale by animateFloatAsState(
         targetValue = if (entered) 1f else 0.82f,
-        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        animationSpec = defaultSpatialFloat,
         label = "paletteTileEntryScale",
     )
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) 0.94f else 1f,
-        animationSpec = tween(150, easing = FastOutSlowInEasing),
+        animationSpec = fastSpatialFloat,
         label = "paletteTilePressScale",
     )
     val corner by animateDpAsState(
-        targetValue = if (pressed) 22.dp else if (selected) 26.dp else 20.dp,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 20.dp else if (selected) 26.dp else 20.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
         label = "paletteTileCorner",
     )
     val containerColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = fastEffectsColor,
         label = "paletteTileContainer",
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = fastEffectsColor,
         label = "paletteTileBorder",
     )
     val previewScale by animateFloatAsState(
         targetValue = if (selected) 1.08f else 1f,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = fastSpatialFloat,
         label = "palettePreviewScale",
     )
 
@@ -591,8 +596,8 @@ private fun SettingsPaletteTile(
             androidx.compose.animation.AnimatedVisibility(
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                 visible = selected,
-                enter = fadeIn(tween(160)) + androidx.compose.animation.scaleIn(initialScale = 0.6f, animationSpec = tween(180)),
-                exit = fadeOut(tween(100)) + androidx.compose.animation.scaleOut(targetScale = 0.6f, animationSpec = tween(120)),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.scaleIn(initialScale = 0.6f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.scaleOut(targetScale = 0.6f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
                 Surface(
                     shape = CircleShape,
@@ -606,6 +611,7 @@ private fun SettingsPaletteTile(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CustomSettingsPaletteEditor(
     primary: HsvControlState,
@@ -673,13 +679,13 @@ private fun CustomSettingsPaletteEditor(
             AnimatedContent(
                 targetState = activeChannel,
                 transitionSpec = {
-                    (fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(
+                    (fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.slideInVertically(
                         initialOffsetY = { it / 4 },
-                        animationSpec = tween(220),
+                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>(),
                     )) togetherWith
-                        (fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(
+                        (fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.slideOutVertically(
                             targetOffsetY = { -it / 4 },
-                            animationSpec = tween(160),
+                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>(),
                         ))
                 },
                 label = "customColorRoleTransition",
@@ -761,6 +767,7 @@ private fun CustomSettingsPaletteEditor(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CustomColorRoleRow(
     label: String,
@@ -768,14 +775,15 @@ private fun CustomColorRoleRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val fastEffectsColor = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
     val containerColor by animateColorAsState(
         targetValue = if (selected) color.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainer,
-        animationSpec = tween(180),
+        animationSpec = fastEffectsColor,
         label = "customRoleContainer",
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) color else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = fastEffectsColor,
         label = "customRoleBorder",
     )
     Surface(
@@ -1082,6 +1090,7 @@ private fun AppearanceSwitch(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AnimatedSettingsEntry(
     icon: ImageVector,
@@ -1093,19 +1102,20 @@ private fun AnimatedSettingsEntry(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val corner by animateDpAsState(
         targetValue = if (pressed) 18.dp else 28.dp,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
         label = "updateEntryCorner",
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = tween(170, easing = FastOutSlowInEasing),
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = fastSpatialFloat,
         label = "updateEntryScale",
     )
     val trailingRotation by animateFloatAsState(
         targetValue = if (busy) 180f else 0f,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
         label = "updateEntryIconRotation",
     )
 

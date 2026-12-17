@@ -92,7 +92,7 @@ fun StatisticsScreen(
         if (matchHistory.isEmpty()) {
             item { EmptyHistory() }
         } else {
-            items(matchHistory.take(20), key = { it.matchId }) { match -> MatchHistoryRow(match) }
+            items(matchHistory.take(20), key = { it.matchId }, contentType = { "matchHistoryRow" }) { match -> MatchHistoryRow(match) }
         }
     }
 }

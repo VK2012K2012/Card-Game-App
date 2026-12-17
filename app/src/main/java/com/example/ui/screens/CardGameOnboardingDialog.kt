@@ -6,6 +6,9 @@ import android.os.Build
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -83,6 +86,7 @@ import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.palettePreviewTones
 import com.example.ui.theme.previewOnColor
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CardGameOnboardingDialog(
     initialMode: ThemeMode,
@@ -194,6 +198,9 @@ fun CardGameOnboardingDialog(
                     )
                 }
 
+                val stepOffsetSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                val stepFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                val stepFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                 AnimatedContent(
                     targetState = step,
                     modifier = Modifier.weight(1f),
@@ -201,12 +208,12 @@ fun CardGameOnboardingDialog(
                         val forward = targetState > initialState
                         (slideInHorizontally(
                             initialOffsetX = { width -> if (forward) width / 4 else -width / 4 },
-                            animationSpec = tween(160),
-                        ) + fadeIn(tween(120))).togetherWith(
+                            animationSpec = stepOffsetSpec,
+                        ) + fadeIn(stepFadeIn)).togetherWith(
                             slideOutHorizontally(
                                 targetOffsetX = { width -> if (forward) -width / 4 else width / 4 },
-                                animationSpec = tween(130),
-                            ) + fadeOut(tween(90)),
+                                animationSpec = stepOffsetSpec,
+                            ) + fadeOut(stepFadeOut),
                         )
                     },
                     label = "onboarding-step",
@@ -236,6 +243,7 @@ fun CardGameOnboardingDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OnboardingActions(
     step: Int,
@@ -248,19 +256,21 @@ private fun OnboardingActions(
     val backPressed by backInteractions.collectIsPressedAsState()
     var clickPulse by remember { mutableStateOf(false) }
     val groupActive = continuePressed || backPressed || clickPulse
+    val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val fastSpatialDp = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     val groupScale by animateFloatAsState(
-        targetValue = if (groupActive) 0.965f else 1f,
-        animationSpec = tween(170, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        targetValue = if (groupActive) 0.96f else 1f,
+        animationSpec = fastSpatialFloat,
         label = "onboarding-group-scale",
     )
     val outerCorner by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (groupActive) 32.dp else 38.dp,
-        animationSpec = tween(170, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        targetValue = if (groupActive) 30.dp else 38.dp,
+        animationSpec = fastSpatialDp,
         label = "onboarding-group-outer-corner",
     )
     val innerCorner by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (groupActive) 12.dp else 16.dp,
-        animationSpec = tween(170, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        targetValue = if (groupActive) 10.dp else 16.dp,
+        animationSpec = fastSpatialDp,
         label = "onboarding-group-inner-corner",
     )
     val scope = rememberCoroutineScope()
