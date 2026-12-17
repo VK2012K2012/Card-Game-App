@@ -106,7 +106,7 @@ fun DurakGameScreen(
                 .statusBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            MatchHeader(gameState.roundCount, onExitGame)
+            MatchHeader(gameState, onExitGame)
             OpponentRail(gameState)
             GameTable(
                 gameState = gameState,
@@ -137,36 +137,42 @@ fun DurakGameScreen(
 }
 
 @Composable
-private fun MatchHeader(round: Int, onExitGame: () -> Unit) {
+private fun MatchHeader(gameState: DurakGameState, onExitGame: () -> Unit) {
     val primaryText = tablePrimaryTextColor()
-    val accentText = tableAccentTextColor()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ExpressiveBackButton(
             onClick = onExitGame,
             contentDescription = "Leave match",
+            size = 42.dp,
         )
 
-        Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = "Round ${gameState.roundCount}",
+            style = MaterialTheme.typography.titleLarge,
+            color = primaryText,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, TrumpGold.copy(alpha = 0.7f)),
+        ) {
             Text(
-                text = "DURAK TABLE",
-                style = MaterialTheme.typography.labelMedium,
-                color = accentText,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = "Round $round",
-                style = MaterialTheme.typography.titleLarge,
-                color = primaryText,
-                fontWeight = FontWeight.ExtraBold
+                text = "${gameState.trumpSuit.symbol}  ${gameState.deck.size}",
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
-
     }
 }
 
@@ -213,9 +219,9 @@ private fun GameTable(gameState: DurakGameState, modifier: Modifier) {
                 .fillMaxWidth()
                 .widthIn(max = 560.dp),
             shape = ExpressiveCorners.ExtraExtraLarge,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-            tonalElevation = 1.dp
+            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            tonalElevation = 0.dp
         ) {
             Box(
                 modifier = Modifier
@@ -338,11 +344,17 @@ private fun AnimatedTablePair(pair: TablePair, cardWidth: Dp, cardHeight: Dp) {
         PlayingCardView(pair.attackCard, width = cardWidth, height = cardHeight, isSelectable = false)
         CapturedAnimatedVisibility(
             visible = pair.defenseCard != null,
-            enter = fadeIn(fadeInSpec) + scaleIn(initialScale = 0.82f, animationSpec = spatialFloat),
-            exit = fadeOut(fadeOutSpec) + scaleOut(targetScale = 0.82f, animationSpec = fadeOutSpec)
+            enter = fadeIn(fadeInSpec) + scaleIn(initialScale = 0.8f, animationSpec = spatialFloat),
+            exit = fadeOut(fadeOutSpec) + scaleOut(targetScale = 0.8f, animationSpec = fadeOutSpec)
         ) {
             pair.defenseCard?.let {
-                PlayingCardView(it, width = cardWidth, height = cardHeight, isSelectable = false)
+                PlayingCardView(
+                    card = it,
+                    width = cardWidth,
+                    height = cardHeight,
+                    isSelectable = false,
+                    modifier = Modifier.graphicsLayer { rotationZ = 4.5f },
+                )
             }
         }
     }

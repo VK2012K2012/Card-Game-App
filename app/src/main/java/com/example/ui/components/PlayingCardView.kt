@@ -2,18 +2,31 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,8 +34,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -43,41 +56,58 @@ fun PlayingCardView(
     height: Dp = 100.dp,
     isSelected: Boolean = false,
     isSelectable: Boolean = true,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
     val spatialDpSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     val spatialFloatSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+
     val lift by animateDpAsState(
-        targetValue = if (isSelected) 8.dp else 0.dp,
+        targetValue = when {
+            isSelected -> 10.dp
+            pressed && isSelectable -> 4.dp
+            else -> 0.dp
+        },
         animationSpec = spatialDpSpec,
         label = "cardLift",
     )
     val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.04f else 1f,
+        targetValue = when {
+            pressed && isSelectable -> 0.94f
+            isSelected -> 1.05f
+            else -> 1f
+        },
         animationSpec = spatialFloatSpec,
         label = "cardScale",
     )
     val rotation by animateFloatAsState(
-        targetValue = if (isSelected) -1.2f else 0f,
+        targetValue = when {
+            isSelected -> -1.5f
+            pressed && isSelectable -> 0.8f
+            else -> 0f
+        },
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
         label = "cardRotation",
     )
     val elevationDp by animateDpAsState(
-        targetValue = if (isSelected) 6.dp else 1.dp,
+        targetValue = when {
+            isSelected -> 8.dp
+            pressed && isSelectable -> 3.dp
+            else -> 1.5.dp
+        },
         animationSpec = spatialDpSpec,
         label = "cardShadow",
     )
-    val shape = RoundedCornerShape(12.dp)
+
+    val shape = RoundedCornerShape(13.dp)
     val borderColor = when {
         isSelected -> MaterialTheme.colorScheme.primary
         card.isTrump && card.isFaceUp -> TrumpGold
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     }
-    val borderWidth = when {
-        isSelected -> 2.dp
-        card.isTrump && card.isFaceUp -> 2.dp
-        else -> 1.dp
-    }
+    val borderWidth = if (isSelected || (card.isTrump && card.isFaceUp)) 2.dp else 0.75.dp
 
     Card(
         modifier = modifier
@@ -91,13 +121,17 @@ fun PlayingCardView(
                 this.shape = shape
                 clip = false
                 ambientShadowColor = Color.Black.copy(alpha = 0.14f)
-                spotShadowColor = Color.Black.copy(alpha = 0.18f)
+                spotShadowColor = Color.Black.copy(alpha = 0.20f)
             }
             .clip(shape)
             .border(borderWidth, borderColor, shape)
             .then(
                 if (onClick != null && isSelectable) {
-                    Modifier.clickable { onClick() }
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                    )
                 } else {
                     Modifier
                 }
@@ -116,20 +150,20 @@ fun PlayingCardView(
                 MaterialTheme.colorScheme.surfaceContainerLowest
             } else {
                 MaterialTheme.colorScheme.secondary
-            }
+            },
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         if (!card.isFaceUp) {
             CardBackGraphic(modifier = Modifier.fillMaxSize())
         } else {
-            CardFaceGraphic(card = card, width = width, height = height)
+            CardFaceGraphic(card = card)
         }
     }
 }
 
 @Composable
-fun CardFaceGraphic(card: Card, width: Dp, height: Dp) {
+fun CardFaceGraphic(card: Card) {
     val suitColor = if (card.suit.isRed) {
         MaterialTheme.colorScheme.error
     } else {
@@ -139,25 +173,25 @@ fun CardFaceGraphic(card: Card, width: Dp, height: Dp) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(4.dp)
+            .padding(5.dp),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(Alignment.TopStart)
+            modifier = Modifier.align(Alignment.TopStart),
         ) {
             Text(
                 text = card.rank.label,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = suitColor,
-                lineHeight = 15.sp
+                lineHeight = 14.sp,
             )
             Text(
                 text = card.suit.symbol,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = suitColor,
-                lineHeight = 13.sp
+                lineHeight = 12.sp,
             )
         }
 
@@ -165,64 +199,57 @@ fun CardFaceGraphic(card: Card, width: Dp, height: Dp) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .background(TrumpGold, shape = RoundedCornerShape(5.dp))
-                    .padding(horizontal = 3.dp, vertical = 1.dp),
-                contentAlignment = Alignment.Center
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(TrumpGold),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Default.Star,
                     contentDescription = "Trump",
-                    tint = Color.Black,
-                    modifier = Modifier.size(10.dp)
+                    tint = Color(0xFF3A2E00),
+                    modifier = Modifier.size(10.dp),
                 )
             }
         }
 
         Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(vertical = 2.dp),
+            modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = card.rank.label,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Black,
-                color = suitColor,
-                textAlign = TextAlign.Center
-            )
-            Text(
                 text = card.suit.symbol,
-                fontSize = 22.sp,
+                fontSize = 24.sp,
                 color = suitColor,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                lineHeight = 24.sp,
             )
         }
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(Alignment.BottomEnd)
+            modifier = Modifier.align(Alignment.BottomEnd),
         ) {
             Text(
                 text = card.suit.symbol,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = suitColor,
-                lineHeight = 13.sp
+                lineHeight = 12.sp,
             )
             Text(
                 text = card.rank.label,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = suitColor,
-                lineHeight = 15.sp
+                lineHeight = 14.sp,
             )
         }
     }
 }
 
-/** Single, polished card-back motif — deep navy with a fine gold lattice and center emblem. */
+/** Crisp geometric card-back motif using theme secondary & tertiary tones. */
 @Composable
 fun CardBackGraphic(modifier: Modifier = Modifier) {
     val primaryColor = MaterialTheme.colorScheme.secondary
@@ -233,11 +260,11 @@ fun CardBackGraphic(modifier: Modifier = Modifier) {
         val h = size.height
         drawRect(color = primaryColor)
         drawRoundRect(
-            color = accentColor.copy(alpha = 0.65f),
-            topLeft = Offset(w * 0.08f, h * 0.08f),
-            size = Size(w * 0.84f, h * 0.84f),
+            color = accentColor.copy(alpha = 0.68f),
+            topLeft = Offset(w * 0.09f, h * 0.08f),
+            size = Size(w * 0.82f, h * 0.84f),
             cornerRadius = CornerRadius(6f, 6f),
-            style = Stroke(width = 1.6f)
+            style = Stroke(width = 1.6f),
         )
 
         val step = 14f
@@ -247,13 +274,13 @@ fun CardBackGraphic(modifier: Modifier = Modifier) {
                 color = accentColor.copy(alpha = 0.16f),
                 start = Offset(x, 0f),
                 end = Offset(x + h, h),
-                strokeWidth = 1f
+                strokeWidth = 1f,
             )
             drawLine(
                 color = accentColor.copy(alpha = 0.16f),
                 start = Offset(x, h),
                 end = Offset(x + h, 0f),
-                strokeWidth = 1f
+                strokeWidth = 1f,
             )
             x += step
         }
@@ -262,7 +289,7 @@ fun CardBackGraphic(modifier: Modifier = Modifier) {
             color = accentColor.copy(alpha = 0.85f),
             radius = w * 0.16f,
             center = Offset(w / 2f, h / 2f),
-            style = Stroke(width = 2f)
+            style = Stroke(width = 2f),
         )
     }
 }

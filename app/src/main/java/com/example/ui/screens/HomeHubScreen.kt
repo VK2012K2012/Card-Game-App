@@ -89,8 +89,6 @@ import com.example.durak.model.GameMode
 import com.example.durak.model.LocalMatchSetup
 import com.example.durak.model.OpponentEngine
 import com.example.ui.components.ExpressiveBackButton
-import com.example.ui.theme.AppVisualStyle
-import com.example.ui.theme.LocalAppVisualStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -120,14 +118,13 @@ fun HomeHubScreen(
     var botDifficulty by remember { mutableStateOf(BotDifficulty.MEDIUM) }
     var settingsSection by remember { mutableStateOf<SettingsSection?>(null) }
     val buttonScope = rememberCoroutineScope()
-    val visualStyle = LocalAppVisualStyle.current
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if (visualStyle == AppVisualStyle.MATERIAL_3_EXPRESSIVE) {
+        run {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -202,7 +199,7 @@ fun HomeHubScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 600.dp),
-                    shape = RoundedCornerShape(if (visualStyle == AppVisualStyle.MATERIAL_3_EXPRESSIVE) 32.dp else 24.dp),
+                    shape = RoundedCornerShape(32.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     tonalElevation = 2.dp
                 ) {

@@ -6,12 +6,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -21,7 +19,6 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun CardGameTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    visualStyle: AppVisualStyle = AppVisualStyle.MATERIAL_3_EXPRESSIVE,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     dynamicColor: Boolean = true,
     colorPreset: ThemeColorPreset = ThemeColorPreset.SYSTEM,
@@ -92,25 +89,13 @@ fun CardGameTheme(
         )
     }
 
-    CompositionLocalProvider(LocalAppVisualStyle provides visualStyle) {
-        val typography = if (useRobotoFlex) GoogleSansFlexTypography else CardGameTypography
-        if (visualStyle == AppVisualStyle.MATERIAL_3_EXPRESSIVE) {
-            MaterialExpressiveTheme(
-                colorScheme = resolvedScheme,
-                motionScheme = motionScheme,
-                typography = typography,
-                shapes = CardGameShapes,
-                content = content,
-            )
-        } else {
-            MaterialTheme(
-                colorScheme = resolvedScheme,
-                typography = typography,
-                shapes = OneUiShapes,
-                content = content,
-            )
-        }
-    }
+    MaterialExpressiveTheme(
+        colorScheme = resolvedScheme,
+        motionScheme = motionScheme,
+        typography = if (useRobotoFlex) GoogleSansFlexTypography else CardGameTypography,
+        shapes = CardGameShapes,
+        content = content,
+    )
 }
 
 private fun ColorScheme.withManualLightBackground(): ColorScheme = copy(
@@ -122,10 +107,10 @@ private fun ColorScheme.withManualDarkBackground(amoledBlack: Boolean): ColorSch
         background = Color.Black,
         surface = Color.Black,
         surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = tintSurface(Color(0xFF080808), primary, 0.05f),
-        surfaceContainer = tintSurface(Color(0xFF121212), primary, 0.07f),
-        surfaceContainerHigh = tintSurface(Color(0xFF1C1C1C), primary, 0.08f),
-        surfaceContainerHighest = tintSurface(Color(0xFF252525), primary, 0.10f),
+        surfaceContainerLow = tintSurface(Color(0xFF0A0A0A), primary, 0.04f),
+        surfaceContainer = tintSurface(Color(0xFF141414), primary, 0.06f),
+        surfaceContainerHigh = tintSurface(Color(0xFF1E1E1E), primary, 0.08f),
+        surfaceContainerHighest = tintSurface(Color(0xFF282828), primary, 0.10f),
     )
 } else {
     this
