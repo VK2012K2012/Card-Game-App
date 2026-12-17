@@ -287,13 +287,13 @@ fun DesignCustomizationScreen(
 ) {
     var showCustom by remember { mutableStateOf(currentCustom != null) }
     var primaryColor by remember(currentCustom) {
-        mutableStateOf((currentCustom?.primaryColor ?: currentPalette.primary).hsvForSettings())
+        mutableStateOf((currentCustom?.primary ?: currentPalette.seed).hsvForSettings())
     }
     var secondaryColor by remember(currentCustom) {
-        mutableStateOf((currentCustom?.secondaryColor ?: currentPalette.secondary).hsvForSettings())
+        mutableStateOf((currentCustom?.secondary ?: currentPalette.secondarySeed).hsvForSettings())
     }
     var tertiaryColor by remember(currentCustom) {
-        mutableStateOf((currentCustom?.tertiaryColor ?: currentPalette.tertiary).hsvForSettings())
+        mutableStateOf((currentCustom?.tertiary ?: currentPalette.tertiarySeed).hsvForSettings())
     }
 
     val accentFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -387,9 +387,9 @@ fun DesignCustomizationScreen(
                             onApply = {
                                 onCustomApply(
                                     CustomPalette(
-                                        primaryColor.toColor().toArgb(),
-                                        secondaryColor.toColor().toArgb(),
-                                        tertiaryColor.toColor().toArgb(),
+                                        primary = primaryColor.toColor(),
+                                        secondary = secondaryColor.toColor(),
+                                        tertiary = tertiaryColor.toColor(),
                                     )
                                 )
                             },
@@ -922,15 +922,15 @@ private fun PaletteSwatchTile(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Canvas(modifier = Modifier.size(34.dp)) {
-                    drawCircle(color = tones.primary)
+                    drawCircle(color = tones[0])
                     drawArc(
-                        color = tones.secondary,
+                        color = tones[1],
                         startAngle = 0f,
                         sweepAngle = 120f,
                         useCenter = true,
                     )
                     drawArc(
-                        color = tones.tertiary,
+                        color = tones[2],
                         startAngle = 120f,
                         sweepAngle = 120f,
                         useCenter = true,
@@ -938,7 +938,7 @@ private fun PaletteSwatchTile(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = option.name,
+                    text = option.title,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
