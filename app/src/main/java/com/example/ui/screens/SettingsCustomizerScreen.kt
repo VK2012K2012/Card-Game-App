@@ -260,10 +260,12 @@ fun DesignCustomizationScreen(
                     )
                     if (!systemTheme) {
                         Text("Accent color", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    AnimatedContent(
+                    val accentFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                        val accentFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                        AnimatedContent(
                         targetState = showCustom,
                         transitionSpec = {
-                            fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) togetherWith fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) using
+                            fadeIn(accentFadeIn) togetherWith fadeOut(accentFadeOut) using
                                 androidx.compose.animation.SizeTransform(clip = false)
                         },
                         label = "accentColorModeTransition",
@@ -676,16 +678,20 @@ private fun CustomSettingsPaletteEditor(
                 selected = activeChannel == CustomColorChannel.TERTIARY,
                 onClick = { activeChannel = CustomColorChannel.TERTIARY },
             )
+            val roleFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            val roleFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            val roleSlideIn = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+            val roleSlideOut = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
             AnimatedContent(
                 targetState = activeChannel,
                 transitionSpec = {
-                    (fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.slideInVertically(
+                    (fadeIn(roleFadeIn) + androidx.compose.animation.slideInVertically(
                         initialOffsetY = { it / 4 },
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>(),
+                        animationSpec = roleSlideIn,
                     )) togetherWith
-                        (fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.slideOutVertically(
+                        (fadeOut(roleFadeOut) + androidx.compose.animation.slideOutVertically(
                             targetOffsetY = { -it / 4 },
-                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>(),
+                            animationSpec = roleSlideOut,
                         ))
                 },
                 label = "customColorRoleTransition",
