@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.LaunchedEffect
