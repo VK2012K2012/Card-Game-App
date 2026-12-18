@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Card Game Hub</string>
+    <string name="onboarding_continue">Продовжити</string>
+    <string name="onboarding_start_playing">Почати гру</string>
+    <string name="nav_play">Ігри</string>
+    <string name="nav_stats">Статистика</string>
+    <string name="nav_settings">Налаштування</string>
+    <string name="stats_title">Ваші результати.</string>
+    <string name="stats_subtitle">Усі матчі в одному місці.</string>
+    <string name="durak_take_table">Взяти стіл</string>
+    <string name="durak_pass_throw_in">Бито</string>
+    <string name="durak_clear_table">Прибрати стіл</string>
+</resources>

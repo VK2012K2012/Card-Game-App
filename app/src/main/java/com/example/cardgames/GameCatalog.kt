@@ -44,17 +44,17 @@ enum class CardGameId(
     ),
     HEARTS(
         title = "Hearts",
-        description = "Avoid hearts and the queen of spades while winning tricks.",
+        description = "Avoid hearts and the queen of spades while taking tricks.",
         minPlayers = 3,
         maxPlayers = 4,
-        status = GameAvailability.PLANNED,
+        status = GameAvailability.PLAYABLE_NEW,
     ),
     SPADES(
         title = "Spades",
-        description = "Bid tricks and use spades as the permanent trump suit.",
-        minPlayers = 4,
+        description = "Win tricks with spades as the permanent trump suit.",
+        minPlayers = 2,
         maxPlayers = 4,
-        status = GameAvailability.PLANNED,
+        status = GameAvailability.PLAYABLE_NEW,
     ),
 }
 
@@ -62,7 +62,7 @@ enum class GameType(val title: String, val description: String) {
     STANDARD("Standard", "The supported standard rules for this game"),
     CLASSIC("Classic", "Classic rules without optional variants"),
     TRANSFER("Transfer", "Redirect an attack to the next player with a matching rank"),
-    SURVIVAL("Survival", "A score-based survival variant")
+    NO_TRUMP("No Trump", "Pure rank strategy — no trump suit beats another suit")
 }
 
 enum class GameAvailability {
@@ -98,12 +98,12 @@ object CardGameCatalog {
         all.firstOrNull { it.name.equals(id, ignoreCase = true) }
 
     fun typesFor(gameId: CardGameId): List<GameType> = when (gameId) {
-        CardGameId.DURAK -> listOf(GameType.STANDARD, GameType.CLASSIC, GameType.TRANSFER)
+        CardGameId.DURAK -> listOf(GameType.STANDARD, GameType.CLASSIC, GameType.TRANSFER, GameType.NO_TRUMP)
         CardGameId.CRAZY_EIGHTS,
         CardGameId.WAR,
         CardGameId.GO_FISH,
         CardGameId.BLACKJACK -> listOf(GameType.STANDARD)
         CardGameId.HEARTS,
-        CardGameId.SPADES -> emptyList()
+        CardGameId.SPADES -> listOf(GameType.STANDARD)
     }
 }

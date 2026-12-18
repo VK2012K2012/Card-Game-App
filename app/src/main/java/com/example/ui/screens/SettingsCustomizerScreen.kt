@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FontDownload
 import androidx.compose.material.icons.filled.Info
@@ -57,6 +60,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -118,19 +122,17 @@ fun SettingsCustomizerScreen(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        item {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = "Settings",
@@ -144,7 +146,15 @@ fun SettingsCustomizerScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
+        },
+    ) { innerPadding ->
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
 
         item {
             SectionLabel("GENERAL")
@@ -199,6 +209,7 @@ fun SettingsCustomizerScreen(
             }
         }
     }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -207,12 +218,14 @@ fun DesignCustomizationScreen(
     currentMode: ThemeMode,
     systemTheme: Boolean,
     amoledBlack: Boolean,
+    monochrome: Boolean,
     currentPalette: PaletteOption,
     currentCustom: CustomPalette?,
     currentAppearance: NavigationAppearance,
     useGoogleSansFlex: Boolean,
     onModeChange: (ThemeMode) -> Unit,
     onAmoledBlackChange: (Boolean) -> Unit,
+    onMonochromeChange: (Boolean) -> Unit,
     onPaletteChange: (PaletteOption) -> Unit,
     onCustomApply: (CustomPalette) -> Unit,
     onToggleCompactNav: () -> Unit,
@@ -233,16 +246,19 @@ fun DesignCustomizationScreen(
         )
     }
 
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = { SettingsTopBar(title = "Design", onBack = onBack) },
+    ) { innerPadding ->
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 28.dp),
+            .padding(innerPadding),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item {
-            SettingsTopBar(title = "Design", onBack = onBack)
-        }
 
         // 1. THEME MODE (independent from color palette!)
         item {
@@ -253,11 +269,7 @@ fun DesignCustomizationScreen(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 Surface(
-                    shape = if (currentMode == ThemeMode.DARK) {
-                        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-                    } else {
-                        RoundedCornerShape(24.dp)
-                    },
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -277,6 +289,12 @@ fun DesignCustomizationScreen(
                                     modeOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                                 },
+                                colors = ToggleButtonDefaults.colors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics { role = Role.RadioButton },
@@ -297,10 +315,29 @@ fun DesignCustomizationScreen(
                     }
                 }
 
-                if (currentMode == ThemeMode.DARK) {
+                val hasAmoled = currentMode == ThemeMode.DARK
+                val modeGroupCount = if (hasAmoled) 3 else 2
+                SegmentedListItem(
+                    onClick = { onMonochromeChange(!monochrome) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = modeGroupCount),
+                    colors = itemColors,
+                    leadingContent = {
+                        AdaptiveIconBadge(
+                            icon = Icons.Default.Contrast,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    supportingContent = { Text("Black & white theme, independent of saved colors") },
+                    trailingContent = {
+                        Switch(checked = monochrome, onCheckedChange = null)
+                    },
+                    content = { Text("Monochrome (B&W)", fontWeight = FontWeight.Medium) },
+                )
+                if (hasAmoled) {
                     SegmentedListItem(
                         onClick = { onAmoledBlackChange(!amoledBlack) },
-                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                        shapes = ListItemDefaults.segmentedShapes(index = 2, count = modeGroupCount),
                         colors = itemColors,
                         leadingContent = {
                             AdaptiveIconBadge(
@@ -396,7 +433,7 @@ fun DesignCustomizationScreen(
                                             PixelPaletteSwatchTile(
                                                 option = option,
                                                 selected = selected,
-                                                onClick = { onPaletteChange(option) },
+                                                onClick = { if (monochrome) onMonochromeChange(false); onPaletteChange(option) },
                                                 modifier = Modifier.weight(1f),
                                             )
                                         }
@@ -485,6 +522,7 @@ fun DesignCustomizationScreen(
             }
         }
     }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -502,16 +540,19 @@ fun AboutAppScreen(onBack: () -> Unit) {
         runCatching { context.startActivity(intent) }
     }
 
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = { SettingsTopBar(title = "About", onBack = onBack) },
+    ) { innerPadding ->
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 28.dp),
+            .padding(innerPadding),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item {
-            SettingsTopBar(title = "About", onBack = onBack)
-        }
 
         item {
             Surface(
@@ -665,6 +706,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
             }
         }
     }
+    }
 }
 
 private sealed interface UpdateStatus {
@@ -694,9 +736,10 @@ private fun SettingsTopBar(title: String, onBack: () -> Unit) {
                 )
             }
         },
+        windowInsets = WindowInsets(0, 0, 0, 0),
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent,
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
     )
 }
@@ -760,7 +803,7 @@ private fun PixelPaletteSwatchTile(
     )
     val tileBg by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
@@ -774,7 +817,7 @@ private fun PixelPaletteSwatchTile(
             .background(tileBg)
             .then(
                 if (selected) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(cornerRadius))
+                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f), RoundedCornerShape(cornerRadius))
                 } else {
                     Modifier
                 }
@@ -900,43 +943,43 @@ private fun CustomSettingsPaletteEditor(
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
-            roles.forEach { (roleIndex, roleLabel, roleColor) ->
+            roles.forEachIndexed { index, (roleIndex, roleLabel, roleColor) ->
                 val selected = activeRole == roleIndex
-                Surface(
-                    shape = CircleShape,
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                ToggleButton(
+                    checked = selected,
+                    onCheckedChange = { activeRole = roleIndex },
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        roles.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                    colors = ToggleButtonDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     modifier = Modifier
                         .weight(1f)
-                        .clip(CircleShape)
-                        .then(
-                            if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                            else Modifier
-                        )
-                        .clickable { activeRole = roleIndex },
+                        .semantics { role = Role.RadioButton },
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(roleColor)
-                                .border(1.dp, Color.Black.copy(alpha = 0.2f), CircleShape),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = roleLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(roleColor)
+                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = roleLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -1042,6 +1085,7 @@ private fun ColorGradientSlider(
 ) {
     var widthPx by remember { mutableFloatStateOf(1f) }
     val ringColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val subtleBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -1092,7 +1136,7 @@ private fun ColorGradientSlider(
                     cornerRadius = corner,
                 )
                 drawRoundRect(
-                    color = Color.Black.copy(alpha = 0.14f),
+                    color = subtleBorder,
                     topLeft = Offset(0f, topY),
                     size = Size(size.width, trackHeight),
                     cornerRadius = corner,
@@ -1102,7 +1146,7 @@ private fun ColorGradientSlider(
                 val centerX = (fraction * size.width).coerceIn(thumbRadius, size.width - thumbRadius)
                 val centerY = size.height / 2f
                 drawCircle(
-                    color = Color.Black.copy(alpha = 0.22f),
+                    color = Color.Black.copy(alpha = 0.12f),
                     radius = thumbRadius + 1.dp.toPx(),
                     center = Offset(centerX, centerY + 1.dp.toPx()),
                 )

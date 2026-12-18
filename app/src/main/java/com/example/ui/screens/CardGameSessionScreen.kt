@@ -12,8 +12,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexDirection
+import androidx.compose.foundation.layout.FlexJustifyContent
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +46,8 @@ import com.example.cardgames.CardGameId
 import com.example.cardgames.CrazyEightsEngine
 import com.example.cardgames.GameDeck
 import com.example.cardgames.GoFishEngine
+import com.example.cardgames.HeartsEngine
+import com.example.cardgames.SpadesEngine
 import com.example.cardgames.WarEngine
 import com.example.durak.model.Card
 import com.example.durak.model.Rank
@@ -71,6 +75,8 @@ fun CardGameSessionScreen(
         CardGameId.WAR -> WarSession(names, onBack)
         CardGameId.GO_FISH -> GoFishSession(names, onBack)
         CardGameId.BLACKJACK -> BlackjackSession(names, onBack)
+        CardGameId.HEARTS -> HeartsSession(names, onBack)
+        CardGameId.SPADES -> SpadesSession(names, onBack)
         else -> TableFeltBackground(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(24.dp)) {
                 ExpressiveBackButton(onClick = onBack, contentDescription = "Back")
@@ -344,7 +350,6 @@ private fun WarSession(names: List<String>, onBack: () -> Unit) {
 // Go Fish
 // ---------------------------------------------------------------------
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GoFishSession(names: List<String>, onBack: () -> Unit) {
     val engine = remember { GoFishEngine() }
@@ -378,14 +383,30 @@ private fun GoFishSession(names: List<String>, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.padding(top = 8.dp))
                 Text("Choose a rank you hold", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                FlexBox(
+                    modifier = Modifier.padding(top = 6.dp),
+                    config = {
+                        direction(FlexDirection.Row)
+                        wrap(FlexWrap.Wrap)
+                        justifyContent(FlexJustifyContent.Center)
+                        gap(8.dp)
+                    }
+                ) {
                     currentPlayer.hand.map { it.rank }.distinct().forEach { rank ->
                         TableChoiceChip(title = rank.label, selected = selectedRank == rank, onClick = { selectedRank = rank })
                     }
                 }
                 Spacer(Modifier.padding(top = 8.dp))
                 Text("Choose a player to ask", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                FlexBox(
+                    modifier = Modifier.padding(top = 6.dp),
+                    config = {
+                        direction(FlexDirection.Row)
+                        wrap(FlexWrap.Wrap)
+                        justifyContent(FlexJustifyContent.Center)
+                        gap(8.dp)
+                    }
+                ) {
                     state.players.indices.filter { it != state.currentPlayerIndex }.forEach { index ->
                         TableChoiceChip(
                             title = state.players[index].name,
@@ -526,6 +547,150 @@ private fun HandTrayForGame(
                 Text("$cardCount cards", style = MaterialTheme.typography.labelMedium, color = tableAccentTextColor(), fontWeight = FontWeight.ExtraBold)
             }
             content()
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// Hearts
+// ---------------------------------------------------------------------
+
+@Composable
+private fun HeartsSession(names: List<String>, onBack: () -> Unit) {
+    val engine = remember { HeartsEngine() }
+    var state by remember { mutableStateOf(engine.startGame(names)) }
+    val player = state.players[state.currentPlayerIndex]
+
+    TableFeltBackground(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            SessionHeader("Hearts", "${player.name}'s turn", onBack)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SessionTable {
+                    StatusLine(state.message)
+                    if (state.currentTrick.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.currentTrick.forEach { play ->
+                                PlayingCardView(
+                                    card = play.card,
+                                    width = 58.dp,
+                                    height = 84.dp,
+                                    isSelectable = false,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = state.players.joinToString("  ·  ") { "${it.name}: ${it.score} pts" },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tableSecondaryTextColor(),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(player.hand, key = { it.id }) { card ->
+                        val legal = engine.isLegalMove(state, card)
+                        PlayingCardView(
+                            card = card,
+                            width = 62.dp,
+                            height = 90.dp,
+                            isSelectable = legal,
+                            onClick = { if (legal) state = engine.playCard(state, card) },
+                        )
+                    }
+                }
+            }
+        }
+        if (state.isGameOver) {
+            WinnerDialog(
+                text = "${state.winnerName} wins with the fewest points!\n" +
+                    state.players.joinToString("\n") { "${it.name}: ${it.score} pts" },
+                onBack = onBack,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// Spades
+// ---------------------------------------------------------------------
+
+@Composable
+private fun SpadesSession(names: List<String>, onBack: () -> Unit) {
+    val engine = remember { SpadesEngine() }
+    var state by remember { mutableStateOf(engine.startGame(names)) }
+    val player = state.players[state.currentPlayerIndex]
+
+    TableFeltBackground(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            SessionHeader("Spades", "${player.name}'s turn", onBack)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SessionTable {
+                    StatusLine(state.message)
+                    if (state.currentTrick.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.currentTrick.forEach { play ->
+                                PlayingCardView(
+                                    card = play.card,
+                                    width = 58.dp,
+                                    height = 84.dp,
+                                    isSelectable = false,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = state.players.joinToString("  ·  ") { "${it.name}: ${it.tricksWon} tricks" },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tableSecondaryTextColor(),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(player.hand, key = { it.id }) { card ->
+                        val legal = engine.isLegalMove(state, card)
+                        PlayingCardView(
+                            card = card,
+                            width = 62.dp,
+                            height = 90.dp,
+                            isSelectable = legal,
+                            onClick = { if (legal) state = engine.playCard(state, card) },
+                        )
+                    }
+                }
+            }
+        }
+        if (state.isGameOver) {
+            WinnerDialog(
+                text = "${state.winnerName} wins the match!\n" +
+                    state.players.joinToString("\n") { "${it.name}: ${it.tricksWon} tricks" },
+                onBack = onBack,
+            )
         }
     }
 }

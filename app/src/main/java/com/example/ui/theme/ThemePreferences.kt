@@ -14,6 +14,7 @@ object ThemePreferences {
     const val CUSTOM_ENABLED_KEY = "custom_palette_enabled_v1"
     const val SYSTEM_THEME_KEY = "system_theme_v3"
     const val AMOLED_BLACK_KEY = "amoled_black_v1"
+    const val MONOCHROME_KEY = "monochrome_theme_v1"
 
     fun readMode(prefs: SharedPreferences): ThemeMode =
         ThemeMode.fromKey(prefs.getString(THEME_MODE_KEY, ThemeMode.SYSTEM.key))
@@ -39,6 +40,13 @@ object ThemePreferences {
 
     fun writeAmoledBlack(prefs: SharedPreferences, enabled: Boolean) {
         prefs.edit().putBoolean(AMOLED_BLACK_KEY, enabled).apply()
+    }
+
+    fun readMonochrome(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(MONOCHROME_KEY, false)
+
+    fun writeMonochrome(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(MONOCHROME_KEY, enabled).apply()
     }
 
     fun readPreset(prefs: SharedPreferences): ThemeColorPreset {

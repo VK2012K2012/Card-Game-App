@@ -88,7 +88,8 @@ class DurakEngine {
         }
 
         // Mark cards with trump status & Deal 6 cards to each player
-        val updatedDeck = rawDeck.map { it.copy(isTrump = (it.suit == trumpSuit)) }.toMutableList()
+        val noTrump = gameMode == GameMode.NO_TRUMP
+        val updatedDeck = rawDeck.map { it.copy(isTrump = !noTrump && it.suit == trumpSuit) }.toMutableList()
 
         val dealtHands = MutableList(players.size) { mutableListOf<Card>() }
         for (round in 0 until 6) {
@@ -117,7 +118,7 @@ class DurakEngine {
 
         val firstDefenderIndex = (firstAttackerIndex + 1) % dealtPlayers.size
 
-        val log = mutableListOf("Game started! Trump suit is ${trumpSuit.symbol} ${trumpSuit.suitName}.")
+        val log = mutableListOf(if (noTrump) "Game started! No-Trump mode — same suit only." else "Game started! Trump suit is ${trumpSuit.symbol} ${trumpSuit.suitName}.")
         val starterName = dealtPlayers[firstAttackerIndex].name
         log.add("$starterName has the lowest trump card and attacks first!")
 
@@ -126,7 +127,7 @@ class DurakEngine {
             gameMode = gameMode,
             players = dealtPlayers.toList(),
             deck = updatedDeck.toList(),
-            trumpCard = trump.copy(isTrump = true),
+            trumpCard = if (noTrump) null else trump.copy(isTrump = true),
             trumpSuit = trumpSuit,
             attackerIndex = firstAttackerIndex,
             defenderIndex = firstDefenderIndex,
@@ -172,8 +173,8 @@ class DurakEngine {
         return ranksOnTable.contains(card.rank)
     }
 
-    fun canDefendWith(defCard: Card, attackCard: Card, trumpSuit: Suit): Boolean {
-        return defCard.beats(attackCard, trumpSuit)
+    fun canDefendWith(defCard: Card, attackCard: Card, trumpSuit: Suit, noTrump: Boolean = false): Boolean {
+        return defCard.beats(attackCard, trumpSuit, noTrump)
     }
 
     fun canTransferWith(defCard: Card, tablePairs: List<TablePair>): Boolean {
@@ -196,6 +197,7 @@ class DurakEngine {
         val isOpeningAttacker = playerIndex == state.attackerIndex && state.gamePhase == GamePhase.ATTACKING
         val isEligibleThrowIn = playerIndex != state.defenderIndex &&
             playerIndex !in state.throwInPasses &&
+            (state.gameMode != GameMode.CLASSIC || playerIndex == state.attackerIndex) &&
             state.gamePhase == GamePhase.WAITING_FOR_THROW_IN
         if (!isOpeningAttacker && !isEligibleThrowIn) return state
 

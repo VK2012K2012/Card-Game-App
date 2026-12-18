@@ -32,9 +32,9 @@ data class Card(
     val isTrump: Boolean = false,
     val isFaceUp: Boolean = true
 ) {
-    fun beats(other: Card, trumpSuit: Suit): Boolean {
+    fun beats(other: Card, trumpSuit: Suit, noTrump: Boolean = false): Boolean {
         if (suit == other.suit) return rank.value > other.rank.value
-        return suit == trumpSuit && other.suit != trumpSuit
+        return !noTrump && suit == trumpSuit && other.suit != trumpSuit
     }
 }
 
@@ -54,7 +54,14 @@ enum class GameMode(val title: String, val description: String) {
         "Transfer",
         "A distinct variant where the defender can pass an unbeaten attack to the next player using a card of the same rank."
     ),
-    CLASSIC("Standard (Throw-in)", "Legacy alias of the standard throw-in ruleset.")
+    CLASSIC(
+        "Classic (1v1)",
+        "Only the main attacker can add matching cards; no third-party throw-ins."
+    ),
+    NO_TRUMP(
+        "No Trump",
+        "Pure rank strategy — cards can only be beaten by a higher card of the same suit."
+    )
 }
 
 enum class BotDifficulty(val displayName: String, val description: String) {
@@ -90,8 +97,7 @@ data class LocalMatchSetup(
         return copy(
             playerCount = normalizedPlayerCount,
             deckSize = normalizedDeckSize,
-            // Classic remains a backwards-compatible alias; Transfer is a distinct playable ruleset.
-            gameMode = if (gameMode == GameMode.CLASSIC) GameMode.PODKIDNOY else gameMode
+            gameMode = gameMode
         )
     }
 

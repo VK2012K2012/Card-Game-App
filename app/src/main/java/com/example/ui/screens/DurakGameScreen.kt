@@ -17,8 +17,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexDirection
+import androidx.compose.foundation.layout.FlexJustifyContent
+import androidx.compose.foundation.layout.FlexWrap
+import androidx.compose.foundation.shape.GenericShape
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import androidx.compose.runtime.computedStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -129,9 +138,11 @@ fun DurakGameScreen(
                 onTakeTable = onTakeTable
             )
             HandTray(
+                gameState = gameState,
                 hand = human?.hand.orEmpty(),
                 selectedCard = selectedCard,
                 isHumanTurn = isHumanTurn,
+                isHumanDefender = isHumanDefender,
                 onSelectCard = onSelectCard
             )
         }
@@ -170,7 +181,7 @@ private fun MatchHeader(gameState: DurakGameState, onExitGame: () -> Unit) {
             border = BorderStroke(1.dp, TrumpGold.copy(alpha = 0.7f)),
         ) {
             Text(
-                text = "${gameState.trumpSuit.symbol}  ${gameState.deck.size}",
+                text = if (gameState.gameMode == GameMode.NO_TRUMP) "No Trump · ${gameState.deck.size}" else "${gameState.trumpSuit.symbol}  ${gameState.deck.size}",
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
@@ -180,19 +191,21 @@ private fun MatchHeader(gameState: DurakGameState, onExitGame: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OpponentRail(gameState: DurakGameState) {
     val bots = gameState.players.filterNot { it.isHuman }
     if (bots.isEmpty()) return
 
-    FlowRow(
+    FlexBox(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        maxItemsInEachRow = bots.size.coerceAtLeast(1)
+        config = {
+            direction(FlexDirection.Row)
+            wrap(FlexWrap.Wrap)
+            justifyContent(FlexJustifyContent.Center)
+            gap(8.dp)
+        }
     ) {
         bots.forEach { bot ->
             val index = gameState.players.indexOfFirst { it.id == bot.id }
@@ -437,14 +450,30 @@ private fun DeckStatus(gameState: DurakGameState) {
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "Deck  ·  Trump ${gameState.trumpSuit.symbol} ${gameState.trumpSuit.suitName}",
+                    text = if (gameState.gameMode == GameMode.NO_TRUMP) "Deck  ·  No Trump" else "Deck  ·  Trump ${gameState.trumpSuit.symbol} ${gameState.trumpSuit.suitName}",
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryText,
                     fontWeight = FontWeight.Bold
                 )
             }
             Surface(
-                shape = ExpressiveCorners.Full,
+                shape = remember {
+                    GenericShape { size, _ ->
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val baseR = minOf(cx, cy) * 0.90f
+                        val amp = minOf(cx, cy) * 0.09f
+                        val steps = 72
+                        for (i in 0..steps) {
+                            val theta = (i.toFloat() / steps) * (2.0 * PI)
+                            val r = baseR + amp * cos(8 * theta).toFloat()
+                            val x = cx + r * cos(theta).toFloat()
+                            val y = cy + r * sin(theta).toFloat()
+                            if (i == 0) moveTo(x, y) else lineTo(x, y)
+                        }
+                        close()
+                    }
+                },
                 color = MaterialTheme.colorScheme.tertiaryContainer
             ) {
                 Text(
@@ -497,15 +526,20 @@ private fun ExplicitMatchActions(
     val isDefending = isHumanDefender && gameState.gamePhase == GamePhase.DEFENDING
     val isThrowIn = !isHumanDefender && gameState.gamePhase == GamePhase.WAITING_FOR_THROW_IN
     val isOpening = isHumanAttacker && gameState.gamePhase == GamePhase.ATTACKING
-    val firstUnmatched = gameState.tablePairs.indexOfFirst { !it.isDefended }
-    val cardCanDefend = selectedCard != null &&
-        firstUnmatched >= 0 &&
-        selectedCard.beats(gameState.tablePairs[firstUnmatched].attackCard, gameState.trumpSuit)
-    val cardCanTransfer = canTransferWithSelectedCard(gameState, selectedCard)
-    val cardCanAttack = selectedCard != null && canAddToTable(selectedCard, gameState)
-    val allAttackersPassed = gameState.players.indices
-        .filter { it != gameState.defenderIndex && !gameState.players[it].isOut }
-        .all { it in gameState.throwInPasses }
+    val haptic = LocalHapticFeedback.current
+    val firstUnmatched by computedStateOf { gameState.tablePairs.indexOfFirst { !it.isDefended } }
+    val cardCanDefend by computedStateOf {
+        selectedCard != null &&
+            firstUnmatched >= 0 &&
+            selectedCard.beats(gameState.tablePairs[firstUnmatched].attackCard, gameState.trumpSuit, gameState.gameMode == GameMode.NO_TRUMP)
+    }
+    val cardCanTransfer by computedStateOf { canTransferWithSelectedCard(gameState, selectedCard) }
+    val cardCanAttack by computedStateOf { selectedCard != null && canAddToTable(selectedCard, gameState) }
+    val allAttackersPassed by computedStateOf {
+        gameState.players.indices
+            .filter { it != gameState.defenderIndex && !gameState.players[it].isOut }
+            .all { it in gameState.throwInPasses }
+    }
 
     val actionAccent = tableAccentTextColor()
     Surface(
@@ -540,11 +574,11 @@ private fun ExplicitMatchActions(
                         title = if (selectedCard == null) "Choose a card to defend" else "Defend selected card",
                         enabled = cardCanDefend,
                         icon = { Icon(Icons.Default.Check, contentDescription = null) },
-                        onClick = { if (cardCanDefend) onPlayDefend(selectedCard!!, firstUnmatched) }
+                        onClick = { if (cardCanDefend) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPlayDefend(selectedCard!!, firstUnmatched) } }
                     )
                     if (gameState.gameMode == GameMode.PEREVODNOY && gameState.tablePairs.isNotEmpty()) {
                         AnimatedOutlinedAction(
-                            onClick = { if (cardCanTransfer) selectedCard?.let(onTransferCard) },
+                            onClick = { if (cardCanTransfer) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); selectedCard?.let(onTransferCard) } },
                             enabled = cardCanTransfer,
                         ) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = null)
@@ -552,7 +586,7 @@ private fun ExplicitMatchActions(
                             Text("Transfer to next player", fontWeight = FontWeight.Bold)
                         }
                     }
-                    AnimatedOutlinedAction(onClick = onTakeTable) {
+                    AnimatedOutlinedAction(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onTakeTable() }) {
                         Icon(Icons.Default.KeyboardDoubleArrowDown, contentDescription = null)
                         Spacer(Modifier.width(7.dp))
                         Text("Take the table", fontWeight = FontWeight.Bold)
@@ -568,7 +602,7 @@ private fun ExplicitMatchActions(
                         },
                         enabled = cardCanAttack,
                         icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                        onClick = { if (cardCanAttack) onPlayAttack(selectedCard!!) }
+                        onClick = { if (cardCanAttack) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPlayAttack(selectedCard!!) } }
                     )
                     if (isThrowIn && !allAttackersPassed) {
                         AnimatedOutlinedAction(onClick = onPassThrowIn) {
@@ -582,7 +616,7 @@ private fun ExplicitMatchActions(
                             title = "Clear the table",
                             enabled = true,
                             icon = { Icon(Icons.Default.Check, contentDescription = null) },
-                            onClick = onFinishRound
+                            onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onFinishRound() }
                         )
                     }
                 }
@@ -677,32 +711,16 @@ private fun PrimaryAction(
 }
 
 @Composable
-private fun tablePrimaryTextColor(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-    Color(0xFFFFF1EA)
-} else {
-    MaterialTheme.colorScheme.onSurface
-}
+private fun tablePrimaryTextColor(): Color = MaterialTheme.colorScheme.onSurface
 
 @Composable
-private fun tableSecondaryTextColor(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-    Color(0xFFDCC9C0)
-} else {
-    MaterialTheme.colorScheme.onSurfaceVariant
-}
+private fun tableSecondaryTextColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable
-private fun tableAccentTextColor(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-    Color(0xFFFFB69F)
-} else {
-    MaterialTheme.colorScheme.primary
-}
+private fun tableAccentTextColor(): Color = MaterialTheme.colorScheme.primary
 
 @Composable
-private fun tableDisabledTextColor(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-    Color(0xFFB9AAA4)
-} else {
-    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-}
+private fun tableDisabledTextColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
 
 private fun canAddToTable(card: GameCard, state: DurakGameState): Boolean {
     if (state.tablePairs.isEmpty()) return true
@@ -711,11 +729,27 @@ private fun canAddToTable(card: GameCard, state: DurakGameState): Boolean {
     return card.rank in ranks
 }
 
+private fun isCardPlayableInDurak(card: GameCard, state: DurakGameState, isHumanDefender: Boolean): Boolean {
+    return when {
+        isHumanDefender && state.gamePhase == GamePhase.DEFENDING -> {
+            val target = state.tablePairs.firstOrNull { !it.isDefended } ?: return false
+            card.beats(target.attackCard, state.trumpSuit, state.gameMode == GameMode.NO_TRUMP) ||
+                canTransferWithSelectedCard(state, card)
+        }
+        state.gamePhase == GamePhase.ATTACKING || state.gamePhase == GamePhase.WAITING_FOR_THROW_IN -> {
+            canAddToTable(card, state)
+        }
+        else -> true
+    }
+}
+
 @Composable
 private fun HandTray(
+    gameState: DurakGameState,
     hand: List<GameCard>,
     selectedCard: GameCard?,
     isHumanTurn: Boolean,
+    isHumanDefender: Boolean,
     onSelectCard: (GameCard) -> Unit
 ) {
     val primaryText = tablePrimaryTextColor()
@@ -767,9 +801,11 @@ private fun HandTray(
                 )
             }
             AdaptiveHandRow(
+                gameState = gameState,
                 hand = hand,
                 selectedCard = selectedCard,
                 isHumanTurn = isHumanTurn,
+                isHumanDefender = isHumanDefender,
                 onSelectCard = onSelectCard
             )
         }
@@ -779,11 +815,14 @@ private fun HandTray(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AdaptiveHandRow(
+    gameState: DurakGameState,
     hand: List<GameCard>,
     selectedCard: GameCard?,
     isHumanTurn: Boolean,
+    isHumanDefender: Boolean,
     onSelectCard: (GameCard) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -809,12 +848,19 @@ private fun AdaptiveHandRow(
                     animationSpec = dealSpatialSpec,
                     label = "cardDealEntrance"
                 )
+                val playable = !isHumanTurn || isCardPlayableInDurak(card, gameState, isHumanDefender)
+                val targetAlpha = if (playable) 1f else 0.50f
+                val playableAlpha by animateFloatAsState(
+                    targetValue = targetAlpha,
+                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
+                    label = "cardPlayableAlpha"
+                )
                 PlayingCardView(
                     card = card,
                     modifier = Modifier
                         .testTag("human-hand-card")
                         .graphicsLayer {
-                            alpha = dealProgress.coerceIn(0f, 1f)
+                            alpha = (dealProgress * playableAlpha).coerceIn(0f, 1f)
                             translationY = (1f - dealProgress) * (28f + index * 10f)
                             val s = 0.88f + 0.12f * dealProgress
                             scaleX = s
@@ -824,7 +870,10 @@ private fun AdaptiveHandRow(
                     height = adaptiveHeight,
                     isSelectable = isHumanTurn,
                     isSelected = selectedCard?.id == card.id,
-                    onClick = { onSelectCard(card) }
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectCard(card)
+                    }
                 )
             }
         }

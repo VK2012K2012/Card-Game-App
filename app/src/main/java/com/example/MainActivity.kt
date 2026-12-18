@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -55,6 +56,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailDefaults
@@ -68,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -106,6 +109,7 @@ import com.example.ui.theme.CustomPalette
 import com.example.ui.theme.PaletteCatalog
 import com.example.ui.theme.PaletteOption
 import com.example.ui.theme.ThemeColorPreset
+import com.example.durak.model.LocalMatchSetup
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.ThemePreferences
 import com.example.ui.viewmodel.GameViewModel
@@ -168,6 +172,8 @@ class MainActivity : ComponentActivity() {
 
             var destination by remember { mutableStateOf(RootDestination.PLAY) }
             var isInMatch by remember { mutableStateOf(false) }
+            var isLaunchingGame by remember { mutableStateOf(false) }
+            var pendingDurakSetup by remember { mutableStateOf<LocalMatchSetup?>(null) }
             var activeCardGame by remember { mutableStateOf<CardGameId?>(null) }
             var activeCardGamePlayerCount by remember { mutableIntStateOf(2) }
             var settingsPage by remember { mutableStateOf(SettingsPage.DIRECTORY) }
@@ -175,6 +181,7 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(savedThemeMode) }
             var systemTheme by remember { mutableStateOf(savedSystemTheme) }
             var amoledBlack by remember { mutableStateOf(savedAmoledBlack) }
+            var monochrome by remember { mutableStateOf(ThemePreferences.readMonochrome(appearancePreferences)) }
             var themeColorPreset by remember { mutableStateOf(savedColorPreset) }
             var paletteOption by remember { mutableStateOf(savedPalette) }
             var customPalette by remember { mutableStateOf(savedCustomPalette) }
@@ -229,6 +236,11 @@ class MainActivity : ComponentActivity() {
                 ThemePreferences.writeAmoledBlack(appearancePreferences, enabled)
             }
 
+            fun updateMonochrome(enabled: Boolean) {
+                monochrome = enabled
+                ThemePreferences.writeMonochrome(appearancePreferences, enabled)
+            }
+
             fun updatePalette(option: PaletteOption) {
                 paletteOption = option
                 customPalette = null
@@ -269,6 +281,7 @@ class MainActivity : ComponentActivity() {
                 paletteOption = paletteOption,
                 customPalette = customPalette,
                 amoledBlack = amoledBlack,
+                monochrome = monochrome,
                 useRobotoFlex = useGoogleSansFlex,
             ) {
                 val view = LocalView.current
@@ -279,6 +292,16 @@ class MainActivity : ComponentActivity() {
                     val controller = WindowCompat.getInsetsController(window, view)
                     controller.isAppearanceLightStatusBars = lightBars
                     controller.isAppearanceLightNavigationBars = lightBars
+                }
+
+                LaunchedEffect(pendingDurakSetup) {
+                    val setup = pendingDurakSetup ?: return@LaunchedEffect
+                    delay(120)
+                    viewModel.startNewGame(setup)
+                    delay(180)
+                    isInMatch = true
+                    isLaunchingGame = false
+                    pendingDurakSetup = null
                 }
 
                 val rootViewKey = when {
@@ -378,8 +401,10 @@ class MainActivity : ComponentActivity() {
                                     RootDestination.PLAY -> HomeHubScreen(
                                         stats = stats,
                                         onStartDurak = { setup ->
-                                            viewModel.startNewGame(setup)
-                                            isInMatch = true
+                                            if (!isLaunchingGame) {
+                                                pendingDurakSetup = setup
+                                                isLaunchingGame = true
+                                            }
                                         },
                                         onStartCardGame = { id, count ->
                                             activeCardGame = id
@@ -395,7 +420,7 @@ class MainActivity : ComponentActivity() {
                                                 amoledBlack = amoledBlack,
                                                 palette = paletteOption,
                                                 hasCustom = customPalette != null,
-                                            ),
+                                            ) + if (monochrome) " · B&W" else "",
                                             onOpenDesign = { settingsPage = SettingsPage.DESIGN },
                                             onOpenAbout = { settingsPage = SettingsPage.ABOUT },
                                         )
@@ -403,12 +428,14 @@ class MainActivity : ComponentActivity() {
                                             currentMode = if (systemTheme) ThemeMode.SYSTEM else themeMode,
                                             systemTheme = systemTheme,
                                             amoledBlack = amoledBlack,
+                                            monochrome = monochrome,
                                             currentPalette = paletteOption ?: PaletteCatalog.featured.first(),
                                             currentCustom = customPalette,
                                             currentAppearance = navigationAppearance,
                                             useGoogleSansFlex = useGoogleSansFlex,
                                             onModeChange = ::updateThemeMode,
                                             onAmoledBlackChange = ::updateAmoledBlack,
+                                            onMonochromeChange = ::updateMonochrome,
                                             onPaletteChange = ::updatePalette,
                                             onCustomApply = ::updateCustomPalette,
                                             onToggleCompactNav = {
@@ -450,6 +477,31 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                 }
+                AnimatedVisibility(
+                    visible = isLaunchingGame,
+                    enter = fadeIn(fadeInSpec),
+                    exit = fadeOut(fadeOutSpec),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.88f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            LoadingIndicator(modifier = Modifier.size(56.dp))
+                            Text(
+                                text = "Dealing cards…",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                    }
+                }
+
                 if (showExitMatchDialog) {
                     AlertDialog(
                         onDismissRequest = { showExitMatchDialog = false },

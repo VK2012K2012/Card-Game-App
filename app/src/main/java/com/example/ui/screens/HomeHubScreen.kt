@@ -241,6 +241,7 @@ fun HomeHubScreen(
                                         GameMode.CLASSIC -> "Classic"
                                         GameMode.PEREVODNOY -> "Transfer"
                                         GameMode.PODKIDNOY -> "Standard"
+                                        GameMode.NO_TRUMP -> "No Trump"
                                     }
                                 } else "Standard",
                                 Modifier.weight(1f)
@@ -450,6 +451,7 @@ fun HomeHubScreen(
                                                 gameMode = when (type) {
                                                     GameType.CLASSIC -> GameMode.CLASSIC
                                                     GameType.TRANSFER -> GameMode.PEREVODNOY
+                                                    GameType.NO_TRUMP -> GameMode.NO_TRUMP
                                                     else -> GameMode.PODKIDNOY
                                                 }
                                                 if (gameMode == GameMode.PEREVODNOY) playerCount = playerCount.coerceAtLeast(3)
@@ -498,6 +500,7 @@ private fun InlineSettingsMenu(
             when (gameMode) {
                 GameMode.CLASSIC -> GameType.CLASSIC
                 GameMode.PEREVODNOY -> GameType.TRANSFER
+                GameMode.NO_TRUMP -> GameType.NO_TRUMP
                 GameMode.PODKIDNOY -> GameType.STANDARD
             }
         } else GameType.STANDARD
@@ -571,8 +574,8 @@ private fun SettingsDetailView(
             SettingsOption(type.name, type.title, when (type) {
                 GameType.CLASSIC -> selectedGame == CardGameId.DURAK && gameMode == GameMode.CLASSIC
                 GameType.TRANSFER -> selectedGame == CardGameId.DURAK && gameMode == GameMode.PEREVODNOY
+                GameType.NO_TRUMP -> selectedGame == CardGameId.DURAK && gameMode == GameMode.NO_TRUMP
                 GameType.STANDARD -> selectedGame != CardGameId.DURAK || gameMode == GameMode.PODKIDNOY
-                GameType.SURVIVAL -> false
             })
         }
         SettingsSection.PLAYERS -> {

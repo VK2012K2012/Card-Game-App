@@ -25,6 +25,7 @@ fun CardGameTheme(
     paletteOption: PaletteOption? = null,
     customPalette: CustomPalette? = null,
     amoledBlack: Boolean = false,
+    monochrome: Boolean = false,
     useRobotoFlex: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -42,9 +43,11 @@ fun CardGameTheme(
         paletteOption?.id,
         customPalette,
         amoledBlack,
+        monochrome,
         context,
     ) {
         when {
+            monochrome -> monochromeScheme(effectiveDark, amoledBlack)
             customPalette != null -> if (effectiveDark) {
                 darkSchemeForCustom(customPalette).withManualDarkBackground(amoledBlack)
             } else {
@@ -95,6 +98,26 @@ fun CardGameTheme(
         animationSpec = effectsSpec,
         label = "themeSurfaceContainerLow",
     )
+    val animatedPrimaryContainer by animateColorAsState(
+        targetValue = colorScheme.primaryContainer,
+        animationSpec = effectsSpec,
+        label = "themePrimaryContainer",
+    )
+    val animatedOnPrimaryContainer by animateColorAsState(
+        targetValue = colorScheme.onPrimaryContainer,
+        animationSpec = effectsSpec,
+        label = "themeOnPrimaryContainer",
+    )
+    val animatedSecondaryContainer by animateColorAsState(
+        targetValue = colorScheme.secondaryContainer,
+        animationSpec = effectsSpec,
+        label = "themeSecondaryContainer",
+    )
+    val animatedOnSecondaryContainer by animateColorAsState(
+        targetValue = colorScheme.onSecondaryContainer,
+        animationSpec = effectsSpec,
+        label = "themeOnSecondaryContainer",
+    )
     val resolvedScheme = remember(
         colorScheme,
         animatedPrimary,
@@ -103,6 +126,10 @@ fun CardGameTheme(
         animatedSurface,
         animatedSurfaceContainer,
         animatedSurfaceContainerLow,
+        animatedPrimaryContainer,
+        animatedOnPrimaryContainer,
+        animatedSecondaryContainer,
+        animatedOnSecondaryContainer,
     ) {
         colorScheme.copy(
             primary = animatedPrimary,
@@ -111,6 +138,10 @@ fun CardGameTheme(
             surface = animatedSurface,
             surfaceContainer = animatedSurfaceContainer,
             surfaceContainerLow = animatedSurfaceContainerLow,
+            primaryContainer = animatedPrimaryContainer,
+            onPrimaryContainer = animatedOnPrimaryContainer,
+            secondaryContainer = animatedSecondaryContainer,
+            onSecondaryContainer = animatedOnSecondaryContainer,
         )
     }
 

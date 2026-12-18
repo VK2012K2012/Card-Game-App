@@ -291,3 +291,66 @@ private fun relativeLuminance(color: Color): Double {
     }
     return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
 }
+
+fun monochromeScheme(dark: Boolean, amoledBlack: Boolean = false): ColorScheme =
+    if (dark) {
+        val bg = if (amoledBlack) Color.Black else Color(0xFF121212)
+        val surf = if (amoledBlack) Color.Black else Color(0xFF161616)
+        darkColorScheme(
+            primary = Color(0xFFE5E5E5),
+            onPrimary = Color(0xFF141414),
+            primaryContainer = Color(0xFF333333),
+            onPrimaryContainer = Color(0xFFF2F2F2),
+            secondary = Color(0xFFCFCFCF),
+            onSecondary = Color(0xFF1B1B1B),
+            secondaryContainer = Color(0xFF2B2B2B),
+            onSecondaryContainer = Color(0xFFE8E8E8),
+            tertiary = Color(0xFFB8B8B8),
+            onTertiary = Color(0xFF1C1C1C),
+            tertiaryContainer = Color(0xFF2E2E2E),
+            onTertiaryContainer = Color(0xFFEDEDED),
+            background = bg,
+            onBackground = Color(0xFFECECEC),
+            surface = surf,
+            onSurface = Color(0xFFECECEC),
+            surfaceVariant = Color(0xFF2F2F2F),
+            onSurfaceVariant = Color(0xFFBDBDBD),
+            outline = Color(0xFF8C8C8C),
+            outlineVariant = Color(0xFF3A3A3A),
+            surfaceDim = bg,
+            surfaceBright = Color(0xFF383838),
+            surfaceContainerLowest = if (amoledBlack) Color.Black else Color(0xFF0C0C0C),
+            surfaceContainerLow = if (amoledBlack) Color(0xFF0B0B0B) else Color(0xFF1A1A1A),
+            surfaceContainer = if (amoledBlack) Color(0xFF141414) else Color(0xFF202020),
+            surfaceContainerHigh = if (amoledBlack) Color(0xFF1E1E1E) else Color(0xFF2A2A2A),
+            surfaceContainerHighest = if (amoledBlack) Color(0xFF282828) else Color(0xFF343434),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF222222),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFE2E2E2),
+            onPrimaryContainer = Color(0xFF121212),
+            secondary = Color(0xFF4F4F4F),
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFEBEBEB),
+            onSecondaryContainer = Color(0xFF1E1E1E),
+            tertiary = Color(0xFF636363),
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFE6E6E6),
+            onTertiaryContainer = Color(0xFF202020),
+            background = Color(0xFFF7F7F7),
+            onBackground = Color(0xFF161616),
+            surface = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF161616),
+            surfaceVariant = Color(0xFFE6E6E6),
+            onSurfaceVariant = Color(0xFF4A4A4A),
+            outline = Color(0xFF777777),
+            outlineVariant = Color(0xFFC9C9C9),
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFF2F2F2),
+            surfaceContainer = Color(0xFFECECEC),
+            surfaceContainerHigh = Color(0xFFE5E5E5),
+            surfaceContainerHighest = Color(0xFFDFDFDF),
+        )
+    }
