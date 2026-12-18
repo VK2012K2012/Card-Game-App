@@ -1,11 +1,8 @@
 package com.example.ui.screens
 
-import android.graphics.Color as AndroidColor
-import android.graphics.drawable.ColorDrawable
-import android.os.Build
-
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -21,6 +18,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -36,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -47,14 +44,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Style
@@ -70,8 +65,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,9 +80,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -97,15 +91,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
+import com.example.ui.components.HapticsUtil
 import com.example.ui.theme.PaletteCatalog
 import com.example.ui.theme.PaletteOption
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.palettePreviewTones
 import com.example.ui.theme.previewOnColor
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -120,151 +114,122 @@ fun CardGameOnboardingDialog(
     onPaletteChange: (PaletteOption) -> Unit,
     onFinish: () -> Unit,
 ) {
+    val context = LocalContext.current
     var step by remember { mutableIntStateOf(0) }
-    var selectedMode by remember {
-        mutableStateOf(if (initialMode == ThemeMode.DARK) ThemeMode.DARK else ThemeMode.LIGHT)
-    }
-    var selectedSystemTheme by remember { mutableStateOf(initialSystemTheme) }
+    var selectedMode by remember { mutableStateOf(initialMode) }
+    var selectedSystemColors by remember { mutableStateOf(initialSystemTheme) }
     var selectedAmoledBlack by remember { mutableStateOf(initialAmoledBlack) }
     var selectedPalette by remember { mutableStateOf(initialPalette) }
 
     fun setMode(mode: ThemeMode) {
         selectedMode = mode
-        selectedSystemTheme = false
         if (mode == ThemeMode.LIGHT) selectedAmoledBlack = false
         onModeChange(mode)
-        onSystemThemeChange(false)
     }
 
-    fun setSystemTheme(enabled: Boolean) {
-        selectedSystemTheme = enabled
-        if (enabled) selectedAmoledBlack = false
+    fun setSystemColors(enabled: Boolean) {
+        selectedSystemColors = enabled
         onSystemThemeChange(enabled)
-        if (enabled) onAmoledBlackChange(false)
     }
 
     fun setAmoledBlack(enabled: Boolean) {
         selectedAmoledBlack = enabled
         if (enabled) {
             selectedMode = ThemeMode.DARK
-            selectedSystemTheme = false
             onModeChange(ThemeMode.DARK)
-            onSystemThemeChange(false)
         }
         onAmoledBlackChange(enabled)
     }
 
     fun setPalette(palette: PaletteOption) {
         selectedPalette = palette
+        selectedSystemColors = false
+        onSystemThemeChange(false)
         onPaletteChange(palette)
     }
 
     BackHandler(enabled = step > 0) { step = 0 }
 
-    Dialog(
-        onDismissRequest = onFinish,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+    // Inline full-screen Material 3 Expressive surface (shows immediately on Frame 1, no delayed Dialog window)
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        val dialogView = LocalView.current
-        val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
-        val dialogBackground = MaterialTheme.colorScheme.background
-        DisposableEffect(dialogWindow, dialogBackground) {
-            dialogWindow?.let { window ->
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-                window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
-                window.statusBarColor = AndroidColor.TRANSPARENT
-                window.navigationBarColor = AndroidColor.TRANSPARENT
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    window.navigationBarDividerColor = AndroidColor.TRANSPARENT
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    window.isNavigationBarContrastEnforced = false
-                }
-                val controller = WindowCompat.getInsetsController(window, dialogView)
-                val lightBars = dialogBackground.luminance() > 0.5f
-                controller.isAppearanceLightStatusBars = lightBars
-                controller.isAppearanceLightNavigationBars = lightBars
-            }
-            onDispose { }
-        }
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 24.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 24.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Expressive top bar with morphing step dots
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                    ) {
-                        Text(
-                            text = "CARD GAME HUB",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                        )
-                    }
-                    OnboardingStepIndicator(currentStep = step, totalSteps = 2)
+                    Text(
+                        text = "CARD GAME HUB",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                    )
                 }
-
-                val stepOffsetSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-                val stepFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                val stepFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                AnimatedContent(
-                    targetState = step,
-                    modifier = Modifier.weight(1f),
-                    transitionSpec = {
-                        val forward = targetState > initialState
-                        (slideInHorizontally(
-                            initialOffsetX = { width -> if (forward) width / 4 else -width / 4 },
-                            animationSpec = stepOffsetSpec,
-                        ) + fadeIn(stepFadeIn)).togetherWith(
-                            slideOutHorizontally(
-                                targetOffsetX = { width -> if (forward) -width / 4 else width / 4 },
-                                animationSpec = stepOffsetSpec,
-                            ) + fadeOut(stepFadeOut),
-                        )
-                    },
-                    label = "onboarding-step",
-                ) { currentStep ->
-                    when (currentStep) {
-                        0 -> WelcomeStep()
-                        else -> CustomizeStep(
-                            selectedMode = selectedMode,
-                            selectedPalette = selectedPalette,
-                            onModeChange = ::setMode,
-                            systemTheme = selectedSystemTheme,
-                            amoledBlack = selectedAmoledBlack,
-                            onSystemThemeChange = ::setSystemTheme,
-                            onAmoledBlackChange = ::setAmoledBlack,
-                            onPaletteChange = ::setPalette,
-                        )
-                    }
-                }
-
-                OnboardingActions(
-                    step = step,
-                    onBack = { step = 0 },
-                    onContinue = { if (step == 0) step = 1 else onFinish() },
-                )
+                OnboardingStepIndicator(currentStep = step, totalSteps = 2)
             }
+
+            val stepOffsetSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+            val stepFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            val stepFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (slideInHorizontally(
+                        initialOffsetX = { width -> if (forward) width / 3 else -width / 3 },
+                        animationSpec = stepOffsetSpec,
+                    ) + fadeIn(stepFadeIn)).togetherWith(
+                        slideOutHorizontally(
+                            targetOffsetX = { width -> if (forward) -width / 3 else width / 3 },
+                            animationSpec = stepOffsetSpec,
+                        ) + fadeOut(stepFadeOut),
+                    )
+                },
+                label = "onboarding-step",
+            ) { currentStep ->
+                when (currentStep) {
+                    0 -> WelcomeStep()
+                    else -> CustomizeStep(
+                        selectedMode = selectedMode,
+                        selectedPalette = selectedPalette,
+                        systemColors = selectedSystemColors,
+                        amoledBlack = selectedAmoledBlack,
+                        onModeChange = ::setMode,
+                        onSystemColorsChange = ::setSystemColors,
+                        onAmoledBlackChange = ::setAmoledBlack,
+                        onPaletteChange = ::setPalette,
+                    )
+                }
+            }
+
+            OnboardingActions(
+                step = step,
+                onBack = {
+                    HapticsUtil.click(context)
+                    step = 0
+                },
+                onContinue = {
+                    HapticsUtil.click(context)
+                    if (step == 0) step = 1 else onFinish()
+                },
+            )
         }
     }
 }
@@ -290,7 +255,7 @@ private fun OnboardingStepIndicator(currentStep: Int, totalSteps: Int) {
                 color = if (active) {
                     MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                 },
             ) {}
         }
@@ -308,43 +273,54 @@ private fun OnboardingActions(
     val backInteractions = remember { MutableInteractionSource() }
     val continuePressed by continueInteractions.collectIsPressedAsState()
     val backPressed by backInteractions.collectIsPressedAsState()
-    val groupActive = continuePressed || backPressed
-    val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val fastSpatialDp = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-    val groupScale by animateFloatAsState(
-        targetValue = if (groupActive) 0.96f else 1f,
+    val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+
+    val continueScale by animateFloatAsState(
+        targetValue = if (continuePressed) 0.96f else 1f,
         animationSpec = fastSpatialFloat,
-        label = "onboarding-group-scale",
+        label = "continue-scale",
     )
-    val outerCorner by animateDpAsState(
-        targetValue = if (groupActive) 30.dp else 38.dp,
+    // Fully rounded pill by default (36.dp), tight contrasting corners on press (14.dp) — Pixel Setup feel
+    val continueCorner by animateDpAsState(
+        targetValue = if (continuePressed) 14.dp else 36.dp,
         animationSpec = fastSpatialDp,
-        label = "onboarding-group-outer-corner",
+        label = "continue-corner",
     )
-    val innerCorner by animateDpAsState(
-        targetValue = if (groupActive) 10.dp else 16.dp,
+    val continueBg by animateColorAsState(
+        targetValue = if (continuePressed) {
+            MaterialTheme.colorScheme.onBackground
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
+        label = "continue-bg",
+    )
+    val continueFg by animateColorAsState(
+        targetValue = if (continuePressed) {
+            MaterialTheme.colorScheme.background
+        } else {
+            MaterialTheme.colorScheme.onPrimary
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
+        label = "continue-fg",
+    )
+    val backCorner by animateDpAsState(
+        targetValue = if (backPressed) 14.dp else 36.dp,
         animationSpec = fastSpatialDp,
-        label = "onboarding-group-inner-corner",
+        label = "back-corner",
     )
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(72.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().height(68.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (step > 0) {
             Button(
-                modifier = Modifier
-                    .weight(0.82f)
-                    .fillMaxHeight()
-                    .graphicsLayer { scaleX = groupScale; scaleY = groupScale },
+                modifier = Modifier.weight(0.72f).fillMaxHeight(),
                 onClick = onBack,
-                shape = RoundedCornerShape(
-                    topStart = outerCorner,
-                    bottomStart = outerCorner,
-                    topEnd = innerCorner,
-                    bottomEnd = innerCorner,
-                ),
+                shape = RoundedCornerShape(backCorner),
                 colors = ButtonDefaults.filledTonalButtonColors(),
                 contentPadding = PaddingValues(0.dp),
                 interactionSource = backInteractions,
@@ -356,19 +332,14 @@ private fun OnboardingActions(
             modifier = Modifier
                 .weight(if (step > 0) 2f else 1f)
                 .fillMaxHeight()
-                .graphicsLayer { scaleX = groupScale; scaleY = groupScale },
+                .graphicsLayer { scaleX = continueScale; scaleY = continueScale },
             onClick = onContinue,
-            shape = if (step > 0) {
-                RoundedCornerShape(
-                    topStart = innerCorner,
-                    bottomStart = innerCorner,
-                    topEnd = outerCorner,
-                    bottomEnd = outerCorner,
-                )
-            } else {
-                RoundedCornerShape(outerCorner)
-            },
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 18.dp),
+            shape = RoundedCornerShape(continueCorner),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = continueBg,
+                contentColor = continueFg,
+            ),
+            contentPadding = PaddingValues(horizontal = 24.dp),
             interactionSource = continueInteractions,
         ) {
             Text(
@@ -396,39 +367,39 @@ private fun WelcomeStep() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        WelcomeHero(entered = entered)
-        Spacer(Modifier.height(24.dp))
+        PixelExpressiveCardHero(entered = entered)
+        Spacer(Modifier.height(26.dp))
         Column(
             modifier = Modifier.graphicsLayer {
                 alpha = copyProgress.coerceIn(0f, 1f)
-                translationY = (1f - copyProgress) * 24f
+                translationY = (1f - copyProgress) * 20f
             },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Welcome to\nCard Game Hub",
-                style = MaterialTheme.typography.displaySmall,
+                text = "Your table\nis ready.",
+                style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                lineHeight = 42.sp,
+                lineHeight = 46.sp,
             )
             Text(
-                text = "Seven classic card games on a crisp, offline-ready Material 3 Expressive table.",
+                text = "Durak, Hearts, Spades, Blackjack and more — offline, crisp, and built for Material 3 Expressive.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp),
+                modifier = Modifier.padding(horizontal = 10.dp),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FeaturePill(icon = Icons.Default.Style, label = "7 games")
                 FeaturePill(icon = Icons.Default.SmartToy, label = "Smart bots")
-                FeaturePill(icon = Icons.Default.Palette, label = "Custom theme")
+                FeaturePill(icon = Icons.Default.Palette, label = "Your colors")
             }
         }
     }
@@ -439,24 +410,23 @@ private fun FeaturePill(icon: ImageVector, label: String) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(15.dp),
+                modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
             )
         }
     }
@@ -464,263 +434,153 @@ private fun FeaturePill(icon: ImageVector, label: String) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun WelcomeHero(entered: Boolean) {
-    val spatialFloat = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+private fun PixelExpressiveCardHero(entered: Boolean) {
     val fanProgress by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = spatialFloat,
-        label = "welcome-fan-entrance",
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
+        label = "hero-fan",
     )
-    val infiniteTransition = rememberInfiniteTransition(label = "welcome-hero-ambient")
-    val floatOffset by infiniteTransition.animateFloat(
-        initialValue = -5f,
-        targetValue = 5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "hero-float-y",
-    )
-    val morphProgress by infiniteTransition.animateFloat(
+    val infinite = rememberInfiniteTransition(label = "hero-ambient")
+    val breath by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "hero-badge-morph",
+        label = "hero-breath",
     )
-    val badgeShape = remember(morphProgress) {
-    GenericShape { size, _ ->
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val baseR = minOf(cx, cy) * 0.88f
-        val amp = minOf(cx, cy) * (0.09f + 0.05f * morphProgress)
-        val steps = 96
-        for (i in 0..steps) {
-            val theta = (i.toFloat() / steps) * (2.0 * PI)
-            val r = baseR + amp * cos(8 * theta).toFloat()
-            val x = cx + r * cos(theta).toFloat()
-            val y = cy + r * sin(theta).toFloat()
-            if (i == 0) moveTo(x, y) else lineTo(x, y)
+    val sealShape = remember(breath) {
+        GenericShape { size, _ ->
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val baseR = minOf(cx, cy) * 0.90f
+            val amp = minOf(cx, cy) * (0.07f + 0.05f * breath)
+            val steps = 96
+            for (i in 0..steps) {
+                val theta = (i.toFloat() / steps) * (2.0 * PI)
+                val r = baseR + amp * cos(10 * theta).toFloat()
+                val x = cx + r * cos(theta).toFloat()
+                val y = cy + r * sin(theta).toFloat()
+                if (i == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
         }
-        close()
     }
-}
-
-    val primaryGlow = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-    val tertiaryGlow = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+    val glowPrimary = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+    val glowSecondary = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.48f)
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(310.dp),
+        modifier = Modifier.size(268.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Soft layered ambient radial glow behind the fanned deck
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(primaryGlow, Color.Transparent),
-                    center = Offset(size.width * 0.44f, size.height * 0.50f),
-                    radius = size.minDimension * 0.55f,
-                ),
-                radius = size.minDimension * 0.55f,
-                center = Offset(size.width * 0.44f, size.height * 0.50f),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(tertiaryGlow, Color.Transparent),
-                    center = Offset(size.width * 0.62f, size.height * 0.44f),
-                    radius = size.minDimension * 0.42f,
-                ),
-                radius = size.minDimension * 0.42f,
-                center = Offset(size.width * 0.62f, size.height * 0.44f),
-            )
-        }
-
-        // Left fanned card (Clubs)
-        Surface(
+        // Large Pixel-style scalloped expressive medallion backdrop
+        Box(
             modifier = Modifier
-                .size(width = 138.dp, height = 196.dp)
+                .size(252.dp)
                 .graphicsLayer {
-                    translationX = -68f * fanProgress * density * 0.35f
-                    translationY = (20f + floatOffset * 0.5f) * fanProgress
-                    rotationZ = -15f * fanProgress
-                    val s = 0.85f + 0.15f * fanProgress
+                    val s = 0.90f + 0.10f * fanProgress + 0.02f * breath
                     scaleX = s
                     scaleY = s
-                    alpha = fanProgress.coerceIn(0f, 1f)
+                    rotationZ = breath * 8f
                 }
-                .clip(RoundedCornerShape(26.dp)),
-            color = MaterialTheme.colorScheme.tertiaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            tonalElevation = 1.dp,
+                .clip(sealShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(glowPrimary, glowSecondary),
+                        center = Offset(120f, 120f),
+                        radius = 360f,
+                    )
+                )
+        )
+
+        // Left fanned card (Spades)
+        Surface(
+            modifier = Modifier
+                .size(width = 116.dp, height = 166.dp)
+                .graphicsLayer {
+                    translationX = -54f * fanProgress * density * 0.35f
+                    translationY = 14f * fanProgress
+                    rotationZ = -18f * fanProgress
+                },
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
             shadowElevation = 4.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(14.dp),
+                modifier = Modifier.fillMaxSize().padding(12.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = "K",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                )
-                Text(
-                    text = "♣",
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
-                )
-                Text(
-                    text = "♣",
-                    modifier = Modifier.align(Alignment.End),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                )
+                Text("Q", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text("♠", modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text("♠", modifier = Modifier.align(Alignment.End), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }
 
-        // Right fanned card (Spades)
+        // Right fanned card (Clubs)
         Surface(
             modifier = Modifier
-                .size(width = 138.dp, height = 196.dp)
+                .size(width = 116.dp, height = 166.dp)
                 .graphicsLayer {
-                    translationX = 68f * fanProgress * density * 0.35f
-                    translationY = (22f - floatOffset * 0.45f) * fanProgress
-                    rotationZ = 15f * fanProgress
-                    val s = 0.85f + 0.15f * fanProgress
-                    scaleX = s
-                    scaleY = s
-                    alpha = fanProgress.coerceIn(0f, 1f)
-                }
-                .clip(RoundedCornerShape(26.dp)),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            tonalElevation = 2.dp,
+                    translationX = 54f * fanProgress * density * 0.35f
+                    translationY = 16f * fanProgress
+                    rotationZ = 18f * fanProgress
+                },
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.tertiaryContainer,
             shadowElevation = 4.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(14.dp),
+                modifier = Modifier.fillMaxSize().padding(12.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = "Q",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                Text(
-                    text = "♠",
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.9f),
-                )
-                Text(
-                    text = "♠",
-                    modifier = Modifier.align(Alignment.End),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
+                Text("K", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text("♣", modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text("♣", modifier = Modifier.align(Alignment.End), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer)
             }
         }
 
         // Center hero card (Ace of Hearts)
         Surface(
             modifier = Modifier
-                .size(width = 164.dp, height = 228.dp)
+                .size(width = 138.dp, height = 194.dp)
                 .graphicsLayer {
-                    translationY = floatOffset - (1f - fanProgress) * 32f
-                    val s = 0.88f + 0.12f * fanProgress
-                    scaleX = s
-                    scaleY = s
-                }
-                .clip(RoundedCornerShape(30.dp)),
+                    translationY = (-6f + breath * -5f) * fanProgress
+                },
+            shape = RoundedCornerShape(26.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
-            tonalElevation = 6.dp,
             shadowElevation = 10.dp,
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(18.dp),
+                modifier = Modifier.fillMaxSize().padding(15.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "A",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "♥",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                    ) {
-                        Text(
-                            text = "♦",
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
+                    Text("A", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                    Text("♥", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("♥", fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
                 }
                 Text(
-                    text = "♥",
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    style = MaterialTheme.typography.displayLarge,
-                    fontSize = 64.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Text(
-                        text = "A",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                    )
-                }
-            }
-        }
-
-        // Morphing Expressive Polygon seal floating at top-right of the hero card
-        Surface(
-            modifier = Modifier
-                .offset(x = 76.dp, y = (-104).dp)
-                .size(54.dp)
-                .graphicsLayer {
-                    translationY = -floatOffset * 0.8f
-                    rotationZ = morphProgress * 18f
-                    val s = fanProgress.coerceIn(0f, 1f)
-                    scaleX = s
-                    scaleY = s
-                },
-            shape = badgeShape,
-            color = MaterialTheme.colorScheme.primary,
-            shadowElevation = 6.dp,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    text = "A",
+                    modifier = Modifier.align(Alignment.End),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                 )
             }
         }
@@ -731,11 +591,11 @@ private fun WelcomeHero(entered: Boolean) {
 @Composable
 private fun CustomizeStep(
     selectedMode: ThemeMode,
-    systemTheme: Boolean,
+    systemColors: Boolean,
     amoledBlack: Boolean,
     selectedPalette: PaletteOption,
     onModeChange: (ThemeMode) -> Unit,
-    onSystemThemeChange: (Boolean) -> Unit,
+    onSystemColorsChange: (Boolean) -> Unit,
     onAmoledBlackChange: (Boolean) -> Unit,
     onPaletteChange: (PaletteOption) -> Unit,
 ) {
@@ -745,63 +605,77 @@ private fun CustomizeStep(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Choose your look",
+                text = "Make it yours",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "You can change this later in Settings.",
+                text = "Theme mode and colors stay separate — change anytime in Settings.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        SegmentedListItem(
-            onClick = { onSystemThemeChange(!systemTheme) },
-            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            supportingContent = { Text("Follow your phone appearance and colors") },
-            trailingContent = { Switch(checked = systemTheme, onCheckedChange = null) },
-            content = { Text("Adaptive theme") },
-        )
+
+        // Theme Mode (separate from colors)
+        Text("THEME", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
-            val modes = listOf(ThemeMode.LIGHT, ThemeMode.DARK)
-            modes.forEachIndexed { index, mode ->
+            val modes = listOf(ThemeMode.SYSTEM to "Auto", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark")
+            modes.forEachIndexed { index, (mode, label) ->
                 ToggleButton(
-                    checked = !systemTheme && selectedMode == mode,
+                    checked = selectedMode == mode,
                     onCheckedChange = { onModeChange(mode) },
-                    shapes = if (index == 0) {
-                        ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    } else {
-                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
+                    colors = ToggleButtonDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .semantics { role = Role.RadioButton },
                 ) {
-                    Text(mode.title)
+                    Text(label)
                 }
             }
         }
+        if (selectedMode == ThemeMode.DARK) {
+            SegmentedListItem(
+                onClick = { onAmoledBlackChange(!amoledBlack) },
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                leadingContent = { Icon(Icons.Default.DarkMode, contentDescription = null) },
+                supportingContent = { Text("True black #000000 background") },
+                trailingContent = { Switch(checked = amoledBlack, onCheckedChange = null) },
+                content = { Text("AMOLED black") },
+            )
+        }
+
+        // Colors (separate from theme mode!)
+        Text("COLORS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         SegmentedListItem(
-            onClick = { onAmoledBlackChange(!amoledBlack) },
+            onClick = { onSystemColorsChange(!systemColors) },
             shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            supportingContent = { Text("Use a true black background") },
-            trailingContent = { Switch(checked = amoledBlack, onCheckedChange = null) },
-            content = { Text("AMOLED black") },
+            supportingContent = { Text("Use system default colors") },
+            trailingContent = { Switch(checked = systemColors, onCheckedChange = null) },
+            content = { Text("Default colors") },
         )
-        if (!systemTheme) {
-            Text("Palette", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (!systemColors) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
-                modifier = Modifier.heightIn(min = 170.dp, max = 250.dp),
+                modifier = Modifier.heightIn(min = 140.dp, max = 210.dp),
                 contentPadding = PaddingValues(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(PaletteCatalog.all, key = { it.id }) { option ->
+                items(PaletteCatalog.featured.take(6), key = { it.id }) { option ->
                     OnboardingPaletteTile(
                         option = option,
                         selected = selectedPalette.id == option.id,
@@ -822,18 +696,18 @@ private fun OnboardingPaletteTile(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(76.dp)
+            .height(68.dp)
             .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = if (selected) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
         } else {
             null
         },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(48.dp)) {
+            Canvas(Modifier.size(44.dp)) {
                 val tones = palettePreviewTones(option)
                 val sweep = 360f / tones.size
                 tones.forEachIndexed { index, color ->
@@ -847,7 +721,7 @@ private fun OnboardingPaletteTile(
             }
             if (selected) {
                 Surface(shape = CircleShape, color = previewOnColor(option.seed)) {
-                    Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.padding(7.dp))
+                    Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.padding(6.dp))
                 }
             }
         }

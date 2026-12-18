@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,8 +68,8 @@ fun PlayingCardView(
 
     val lift by animateDpAsState(
         targetValue = when {
-            isSelected -> 10.dp
-            pressed && isSelectable -> 4.dp
+            isSelected -> 12.dp
+            pressed && isSelectable -> 5.dp
             else -> 0.dp
         },
         animationSpec = spatialDpSpec,
@@ -77,8 +77,8 @@ fun PlayingCardView(
     )
     val scale by animateFloatAsState(
         targetValue = when {
-            pressed && isSelectable -> 0.94f
-            isSelected -> 1.05f
+            pressed && isSelectable -> 0.93f
+            isSelected -> 1.06f
             else -> 1f
         },
         animationSpec = spatialFloatSpec,
@@ -86,8 +86,8 @@ fun PlayingCardView(
     )
     val rotation by animateFloatAsState(
         targetValue = when {
-            isSelected -> -1.5f
-            pressed && isSelectable -> 0.8f
+            isSelected -> -2.0f
+            pressed && isSelectable -> 1.0f
             else -> 0f
         },
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
@@ -95,9 +95,9 @@ fun PlayingCardView(
     )
     val elevationDp by animateDpAsState(
         targetValue = when {
-            isSelected -> 8.dp
+            isSelected -> 10.dp
             pressed && isSelectable -> 3.dp
-            else -> 1.5.dp
+            else -> 2.dp
         },
         animationSpec = spatialDpSpec,
         label = "cardShadow",
@@ -109,11 +109,11 @@ fun PlayingCardView(
     )
     val showFace = flipRotation <= 90f
 
-    val shape = RoundedCornerShape(13.dp)
+    val shape = RoundedCornerShape(16.dp)
     val targetBorderColor = when {
         isSelected -> MaterialTheme.colorScheme.primary
-        card.isTrump && showFace -> TrumpGold
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        card.isTrump && showFace -> TrumpGold.copy(alpha = 0.85f)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     }
     val borderColor by animateColorAsState(
         targetValue = targetBorderColor,
@@ -121,7 +121,7 @@ fun PlayingCardView(
         label = "cardBorderColor",
     )
     val borderWidth by animateDpAsState(
-        targetValue = if (isSelected || (card.isTrump && showFace)) 2.dp else 0.75.dp,
+        targetValue = if (isSelected || (card.isTrump && showFace)) 2.dp else 1.dp,
         animationSpec = spatialDpSpec,
         label = "cardBorderWidth",
     )
@@ -139,8 +139,8 @@ fun PlayingCardView(
                 shadowElevation = elevationDp.toPx()
                 this.shape = shape
                 clip = false
-                ambientShadowColor = Color.Black.copy(alpha = 0.14f)
-                spotShadowColor = Color.Black.copy(alpha = 0.20f)
+                ambientShadowColor = Color.Black.copy(alpha = 0.16f)
+                spotShadowColor = Color.Black.copy(alpha = 0.22f)
             }
             .clip(shape)
             .border(borderWidth, borderColor, shape)
@@ -168,7 +168,7 @@ fun PlayingCardView(
             containerColor = if (showFace) {
                 MaterialTheme.colorScheme.surfaceContainerLowest
             } else {
-                MaterialTheme.colorScheme.secondary
+                MaterialTheme.colorScheme.primaryContainer
             },
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -182,34 +182,57 @@ fun PlayingCardView(
                 CardBackGraphic(modifier = Modifier.fillMaxSize())
             }
         } else {
-            CardFaceGraphic(card = card)
+            CardFaceGraphic(card = card, isSelected = isSelected)
         }
     }
 }
 
 @Composable
-fun CardFaceGraphic(card: Card) {
+fun CardFaceGraphic(card: Card, isSelected: Boolean = false) {
     val suitColor = if (card.suit.isRed) {
         MaterialTheme.colorScheme.error
     } else {
         MaterialTheme.colorScheme.onSurface
     }
+    val tintWash = when {
+        isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.24f)
+        card.isTrump -> TrumpGold.copy(alpha = 0.12f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.22f)
+    }
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(tintWash, Color.Transparent),
+                )
+            )
             .padding(4.dp),
     ) {
         val compact = maxWidth < 46.dp
         val rankSp = (maxWidth.value * 0.21f).coerceIn(10f, 15f).sp
-        val miniSuitSp = (maxWidth.value * 0.16f).coerceIn(8f, 12f).sp
-        val centerSuitSp = (maxWidth.value * 0.34f).coerceIn(15f, 26f).sp
+        val miniSuitSp = (maxWidth.value * 0.15f).coerceIn(8f, 11f).sp
+        val centerSuitSp = (maxWidth.value * 0.36f).coerceIn(16f, 28f).sp
         val badgeSize = if (compact) 11.dp else 15.dp
         val starSize = if (compact) 7.dp else 9.dp
 
+        // Subtle Material 3 Expressive inner hairline frame
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(
+                    width = 0.75.dp,
+                    color = suitColor.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(12.dp),
+                )
+        )
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(Alignment.TopStart),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 2.dp, top = 1.dp),
         ) {
             Text(
                 text = card.rank.label,
@@ -223,7 +246,7 @@ fun CardFaceGraphic(card: Card) {
                     text = card.suit.symbol,
                     fontSize = miniSuitSp,
                     fontWeight = FontWeight.Bold,
-                    color = suitColor,
+                    color = suitColor.copy(alpha = 0.90f),
                     lineHeight = miniSuitSp,
                 )
             }
@@ -233,6 +256,7 @@ fun CardFaceGraphic(card: Card) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .padding(1.dp)
                     .size(badgeSize)
                     .clip(CircleShape)
                     .background(TrumpGold),
@@ -247,25 +271,36 @@ fun CardFaceGraphic(card: Card) {
             }
         }
 
-        Text(
-            text = card.suit.symbol,
-            fontSize = centerSuitSp,
-            color = suitColor,
-            textAlign = TextAlign.Center,
-            lineHeight = centerSuitSp,
-            modifier = Modifier.align(Alignment.Center),
-        )
+        // Expressive soft tonal medallion behind the center suit glyph
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(if (compact) 24.dp else 34.dp)
+                .clip(CircleShape)
+                .background(suitColor.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = card.suit.symbol,
+                fontSize = centerSuitSp,
+                color = suitColor,
+                textAlign = TextAlign.Center,
+                lineHeight = centerSuitSp,
+            )
+        }
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(Alignment.BottomEnd),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 2.dp, bottom = 1.dp),
         ) {
             if (!compact) {
                 Text(
                     text = card.suit.symbol,
                     fontSize = miniSuitSp,
                     fontWeight = FontWeight.Bold,
-                    color = suitColor,
+                    color = suitColor.copy(alpha = 0.90f),
                     lineHeight = miniSuitSp,
                 )
             }
@@ -280,47 +315,47 @@ fun CardFaceGraphic(card: Card) {
     }
 }
 
-/** Crisp geometric card-back motif using theme secondary & tertiary tones. */
+/** Material 3 Expressive geometric card-back motif using tonal theme containers. */
 @Composable
 fun CardBackGraphic(modifier: Modifier = Modifier) {
-    val primaryColor = MaterialTheme.colorScheme.secondary
-    val accentColor = MaterialTheme.colorScheme.tertiary
+    val bgTop = MaterialTheme.colorScheme.primaryContainer
+    val bgBottom = MaterialTheme.colorScheme.secondaryContainer
+    val accent = MaterialTheme.colorScheme.primary
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        drawRect(color = primaryColor)
+        drawRect(brush = Brush.verticalGradient(listOf(bgTop, bgBottom)))
         drawRoundRect(
-            color = accentColor.copy(alpha = 0.68f),
+            color = accent.copy(alpha = 0.35f),
             topLeft = Offset(w * 0.09f, h * 0.08f),
             size = Size(w * 0.82f, h * 0.84f),
-            cornerRadius = CornerRadius(6f, 6f),
-            style = Stroke(width = 1.6f),
+            cornerRadius = CornerRadius(10f, 10f),
+            style = Stroke(width = 1.5f),
         )
 
-        val step = 14f
-        var x = 0f
-        while (x < w) {
+        val step = 13f
+        var x = -h
+        while (x < w + h) {
             drawLine(
-                color = accentColor.copy(alpha = 0.16f),
+                color = accent.copy(alpha = 0.14f),
                 start = Offset(x, 0f),
                 end = Offset(x + h, h),
-                strokeWidth = 1f,
-            )
-            drawLine(
-                color = accentColor.copy(alpha = 0.16f),
-                start = Offset(x, h),
-                end = Offset(x + h, 0f),
                 strokeWidth = 1f,
             )
             x += step
         }
 
         drawCircle(
-            color = accentColor.copy(alpha = 0.85f),
-            radius = w * 0.16f,
+            color = accent.copy(alpha = 0.22f),
+            radius = w * 0.22f,
             center = Offset(w / 2f, h / 2f),
-            style = Stroke(width = 2f),
+        )
+        drawCircle(
+            color = accent.copy(alpha = 0.55f),
+            radius = w * 0.15f,
+            center = Offset(w / 2f, h / 2f),
+            style = Stroke(width = 1.8f),
         )
     }
 }

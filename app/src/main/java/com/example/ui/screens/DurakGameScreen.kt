@@ -27,6 +27,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -87,6 +88,7 @@ import com.example.durak.model.Rank
 import com.example.durak.model.TablePair
 import com.example.ui.components.BotAvatarBadge
 import com.example.ui.components.ExpressiveBackButton
+import com.example.ui.components.HapticsUtil
 import com.example.ui.components.PlayingCardView
 import com.example.ui.components.TableFeltBackground
 import com.example.ui.theme.ExpressiveCorners
@@ -526,7 +528,7 @@ private fun ExplicitMatchActions(
     val isDefending = isHumanDefender && gameState.gamePhase == GamePhase.DEFENDING
     val isThrowIn = !isHumanDefender && gameState.gamePhase == GamePhase.WAITING_FOR_THROW_IN
     val isOpening = isHumanAttacker && gameState.gamePhase == GamePhase.ATTACKING
-    val haptic = LocalHapticFeedback.current
+    val hapticContext = LocalContext.current
     val firstUnmatched by computedStateOf { gameState.tablePairs.indexOfFirst { !it.isDefended } }
     val cardCanDefend by computedStateOf {
         selectedCard != null &&
@@ -574,11 +576,11 @@ private fun ExplicitMatchActions(
                         title = if (selectedCard == null) "Choose a card to defend" else "Defend selected card",
                         enabled = cardCanDefend,
                         icon = { Icon(Icons.Default.Check, contentDescription = null) },
-                        onClick = { if (cardCanDefend) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPlayDefend(selectedCard!!, firstUnmatched) } }
+                        onClick = { if (cardCanDefend) { HapticsUtil.click(hapticContext); onPlayDefend(selectedCard!!, firstUnmatched) } }
                     )
                     if (gameState.gameMode == GameMode.PEREVODNOY && gameState.tablePairs.isNotEmpty()) {
                         AnimatedOutlinedAction(
-                            onClick = { if (cardCanTransfer) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); selectedCard?.let(onTransferCard) } },
+                            onClick = { if (cardCanTransfer) { HapticsUtil.click(hapticContext); selectedCard?.let(onTransferCard) } },
                             enabled = cardCanTransfer,
                         ) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = null)
@@ -586,7 +588,7 @@ private fun ExplicitMatchActions(
                             Text("Transfer to next player", fontWeight = FontWeight.Bold)
                         }
                     }
-                    AnimatedOutlinedAction(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onTakeTable() }) {
+                    AnimatedOutlinedAction(onClick = { HapticsUtil.heavy(hapticContext); onTakeTable() }) {
                         Icon(Icons.Default.KeyboardDoubleArrowDown, contentDescription = null)
                         Spacer(Modifier.width(7.dp))
                         Text("Take the table", fontWeight = FontWeight.Bold)
@@ -602,7 +604,7 @@ private fun ExplicitMatchActions(
                         },
                         enabled = cardCanAttack,
                         icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                        onClick = { if (cardCanAttack) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPlayAttack(selectedCard!!) } }
+                        onClick = { if (cardCanAttack) { HapticsUtil.click(hapticContext); onPlayAttack(selectedCard!!) } }
                     )
                     if (isThrowIn && !allAttackersPassed) {
                         AnimatedOutlinedAction(onClick = onPassThrowIn) {
@@ -616,7 +618,7 @@ private fun ExplicitMatchActions(
                             title = "Clear the table",
                             enabled = true,
                             icon = { Icon(Icons.Default.Check, contentDescription = null) },
-                            onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onFinishRound() }
+                            onClick = { HapticsUtil.click(hapticContext); onFinishRound() }
                         )
                     }
                 }
@@ -822,7 +824,7 @@ private fun AdaptiveHandRow(
     isHumanDefender: Boolean,
     onSelectCard: (GameCard) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val hapticContext = LocalContext.current
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -871,7 +873,7 @@ private fun AdaptiveHandRow(
                     isSelectable = isHumanTurn,
                     isSelected = selectedCard?.id == card.id,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        HapticsUtil.click(hapticContext)
                         onSelectCard(card)
                     }
                 )

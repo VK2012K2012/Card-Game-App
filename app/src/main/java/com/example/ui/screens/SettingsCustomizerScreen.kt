@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,6 +59,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -105,6 +107,7 @@ import com.example.ui.theme.PaletteCatalog
 import com.example.ui.theme.PaletteOption
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.palettePreviewTones
+import com.example.update.GitHubReleaseInfo
 import com.example.update.GitHubUpdateChecker
 import com.example.update.UpdateCheckResult
 import kotlinx.coroutines.launch
@@ -131,6 +134,7 @@ fun SettingsCustomizerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
                     .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -328,11 +332,11 @@ fun DesignCustomizationScreen(
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         )
                     },
-                    supportingContent = { Text("Black & white theme, independent of saved colors") },
+                    supportingContent = { Text("Use neutral default colors instead of palette accents") },
                     trailingContent = {
                         Switch(checked = monochrome, onCheckedChange = null)
                     },
-                    content = { Text("Monochrome (B&W)", fontWeight = FontWeight.Medium) },
+                    content = { Text("Default colors (off = custom palette)", fontWeight = FontWeight.Medium) },
                 )
                 if (hasAmoled) {
                     SegmentedListItem(
@@ -617,7 +621,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                                 val result = GitHubUpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
                                 updateStatus = when (result) {
                                     is UpdateCheckResult.UpToDate -> UpdateStatus.UpToDate(result.latestVersion)
-                                    is UpdateCheckResult.UpdateAvailable -> UpdateStatus.Available(result.latestVersion, result.releaseUrl)
+                                    is UpdateCheckResult.UpdateAvailable -> UpdateStatus.Available(result.latestVersion, result.releaseUrl, result.release)
                                     is UpdateCheckResult.Failed -> UpdateStatus.Failed(result.message)
                                 }
                             }
@@ -637,7 +641,13 @@ fun AboutAppScreen(onBack: () -> Unit) {
                             UpdateStatus.Idle -> "Check for a newer version"
                             UpdateStatus.Checking -> "Checking for updates…"
                             is UpdateStatus.UpToDate -> "You're up to date (${status.version})"
-                            is UpdateStatus.Available -> "Version ${status.version} available · Tap to open"
+                            is UpdateStatus.Available -> "Version ${status.version} available"
+                            is UpdateStatus.Downloading -> {
+                                val dlMb = status.downloaded / (1024f * 1024f)
+                                val totMb = if (status.total > 0L) status.total / (1024f * 1024f) else 0f
+                                if (totMb > 0f) String.format("Downloading %.1f MB / %.1f MB", dlMb, totMb) else String.format("Downloading %.1f MB…", dlMb)
+                            }
+                            is UpdateStatus.ReadyToInstall -> "Version ${status.version} ready to install"
                             is UpdateStatus.Failed -> status.message
                         }
                         Text(subtitle)
@@ -656,29 +666,118 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     content = { Text("Check for updates", fontWeight = FontWeight.Medium) },
                 )
 
-                val available = updateStatus as? UpdateStatus.Available
-                if (available != null) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                when (val st = updateStatus) {
+                    is UpdateStatus.Available -> {
+                        val sizeMb = if (st.release.apk.size > 0L) String.format("%.1f MB", st.release.apk.size / (1024f * 1024f)) else ""
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = "Update ${available.version} is ready",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Button(onClick = { openUrl(available.url) }) {
-                                Text("Open")
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = if (sizeMb.isNotEmpty()) "Update ${st.version} · $sizeMb" else "Update ${st.version} available",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Button(onClick = {
+                                        updateStatus = UpdateStatus.Downloading(st.version, 0L, st.release.apk.size)
+                                        scope.launch {
+                                            runCatching {
+                                                GitHubUpdateChecker.downloadApk(
+                                                    context = context,
+                                                    asset = st.release.apk,
+                                                    onProgress = { dl, tot ->
+                                                        updateStatus = UpdateStatus.Downloading(st.version, dl, tot)
+                                                    },
+                                                )
+                                            }.onSuccess { apk ->
+                                                updateStatus = UpdateStatus.ReadyToInstall(st.version, apk)
+                                                if (GitHubUpdateChecker.canRequestInstallPackages(context)) {
+                                                    runCatching { GitHubUpdateChecker.launchInstaller(context, apk) }
+                                                }
+                                            }.onFailure { err ->
+                                                updateStatus = UpdateStatus.Failed(err.message ?: "Download failed")
+                                            }
+                                        }
+                                    }) {
+                                        Text("Update")
+                                    }
+                                }
                             }
                         }
                     }
+                    is UpdateStatus.Downloading -> {
+                        val fraction = if (st.total > 0L) (st.downloaded.toFloat() / st.total.toFloat()).coerceIn(0f, 1f) else 0f
+                        val dlMb = st.downloaded / (1024f * 1024f)
+                        val totMb = if (st.total > 0L) st.total / (1024f * 1024f) else 0f
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "Downloading ${st.version}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                    Text(
+                                        text = if (totMb > 0f) String.format("%.1f / %.1f MB", dlMb, totMb) else String.format("%.1f MB", dlMb),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                                LinearWavyProgressIndicator(
+                                    progress = { fraction },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                )
+                            }
+                        }
+                    }
+                    is UpdateStatus.ReadyToInstall -> {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "Ready to install ${st.version}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Button(onClick = {
+                                    runCatching { GitHubUpdateChecker.launchInstaller(context, st.apk) }
+                                }) {
+                                    Text("Install")
+                                }
+                            }
+                        }
+                    }
+                    else -> Unit
                 }
 
                 SegmentedListItem(
@@ -713,7 +812,9 @@ private sealed interface UpdateStatus {
     data object Idle : UpdateStatus
     data object Checking : UpdateStatus
     data class UpToDate(val version: String) : UpdateStatus
-    data class Available(val version: String, val url: String) : UpdateStatus
+    data class Available(val version: String, val url: String, val release: GitHubReleaseInfo) : UpdateStatus
+    data class Downloading(val version: String, val downloaded: Long, val total: Long) : UpdateStatus
+    data class ReadyToInstall(val version: String, val apk: java.io.File) : UpdateStatus
     data class Failed(val message: String) : UpdateStatus
 }
 
@@ -736,7 +837,7 @@ private fun SettingsTopBar(title: String, onBack: () -> Unit) {
                 )
             }
         },
-        windowInsets = WindowInsets(0, 0, 0, 0),
+        windowInsets = TopAppBarDefaults.windowInsets,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
             scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,

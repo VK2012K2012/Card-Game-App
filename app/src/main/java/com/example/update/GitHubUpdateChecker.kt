@@ -40,7 +40,11 @@ data class GitHubReleaseInfo(
 
 sealed class UpdateCheckResult {
     data class UpToDate(val latestVersion: String) : UpdateCheckResult()
-    data class UpdateAvailable(val latestVersion: String, val releaseUrl: String) : UpdateCheckResult()
+    data class UpdateAvailable(
+        val latestVersion: String,
+        val releaseUrl: String,
+        val release: GitHubReleaseInfo,
+    ) : UpdateCheckResult()
     data class Failed(val message: String) : UpdateCheckResult()
 }
 
@@ -71,6 +75,7 @@ object GitHubUpdateChecker {
                 UpdateCheckResult.UpdateAvailable(
                     latestVersion = latest,
                     releaseUrl = release.pageUrl.ifBlank { GITHUB_RELEASES_PAGE_URL },
+                    release = release,
                 )
             } else {
                 UpdateCheckResult.UpToDate(latestVersion = latest)
@@ -140,7 +145,11 @@ object GitHubUpdateChecker {
     private fun versionParts(value: String): List<Int> =
         Regex("\\d+").findAll(value).map { it.value.toIntOrNull() ?: 0 }.toList()
 
-    suspend fun downloadApk(context: Context, asset: GitHubReleaseAsset): File = withContext(Dispatchers.IO) {
+    suspend fun downloadApk(
+        context: Context,
+        asset: GitHubReleaseAsset,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): File = withContext(Dispatchers.IO) {
         val target = File(context.cacheDir, "cardgamehub-update.apk")
         if (target.exists()) target.delete()
         val connection = (URL(asset.downloadUrl).openConnection() as HttpURLConnection).apply {
@@ -153,8 +162,20 @@ object GitHubUpdateChecker {
         try {
             val status = connection.responseCode
             if (status !in 200..299) throw IOException("Download returned HTTP $status")
+            val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: asset.size
+            val buffer = ByteArray(16 * 1024)
+            var downloaded = 0L
+            onProgress(0L, totalBytes)
             connection.inputStream.use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
+                target.outputStream().use { output ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        downloaded += read
+                        onProgress(downloaded, totalBytes)
+                    }
+                }
             }
             verifyDigest(target, asset.digest)
             target
