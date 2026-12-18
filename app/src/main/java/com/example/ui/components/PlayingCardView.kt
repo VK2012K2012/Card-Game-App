@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -100,14 +101,29 @@ fun PlayingCardView(
         animationSpec = spatialDpSpec,
         label = "cardShadow",
     )
+    val flipRotation by animateFloatAsState(
+        targetValue = if (card.isFaceUp) 0f else 180f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
+        label = "cardFlip",
+    )
+    val showFace = flipRotation <= 90f
 
     val shape = RoundedCornerShape(13.dp)
-    val borderColor = when {
+    val targetBorderColor = when {
         isSelected -> MaterialTheme.colorScheme.primary
-        card.isTrump && card.isFaceUp -> TrumpGold
+        card.isTrump && showFace -> TrumpGold
         else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     }
-    val borderWidth = if (isSelected || (card.isTrump && card.isFaceUp)) 2.dp else 0.75.dp
+    val borderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
+        label = "cardBorderColor",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (isSelected || (card.isTrump && showFace)) 2.dp else 0.75.dp,
+        animationSpec = spatialDpSpec,
+        label = "cardBorderWidth",
+    )
 
     Card(
         modifier = modifier
@@ -117,6 +133,8 @@ fun PlayingCardView(
                 scaleX = scale
                 scaleY = scale
                 rotationZ = rotation
+                rotationY = flipRotation
+                cameraDistance = 12f * density
                 shadowElevation = elevationDp.toPx()
                 this.shape = shape
                 clip = false
@@ -146,7 +164,7 @@ fun PlayingCardView(
             },
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = if (card.isFaceUp) {
+            containerColor = if (showFace) {
                 MaterialTheme.colorScheme.surfaceContainerLowest
             } else {
                 MaterialTheme.colorScheme.secondary
@@ -154,8 +172,14 @@ fun PlayingCardView(
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        if (!card.isFaceUp) {
-            CardBackGraphic(modifier = Modifier.fillMaxSize())
+        if (!showFace) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { rotationY = 180f },
+            ) {
+                CardBackGraphic(modifier = Modifier.fillMaxSize())
+            }
         } else {
             CardFaceGraphic(card = card)
         }

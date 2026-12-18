@@ -43,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DarkMode
@@ -53,20 +54,27 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewCompact
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +89,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,7 +101,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.NavigationAppearance
-import com.example.ui.components.ExpressiveBackButton
 import com.example.ui.theme.CustomPalette
 import com.example.ui.theme.ExpressiveCorners
 import com.example.ui.theme.PaletteCatalog
@@ -116,7 +126,7 @@ private sealed interface UpdateStatus {
 }
 
 // ---------------------------------------------------------------------
-// Main Settings List (clean ChatGPT / M3 Expressive grouped cards)
+// Main Settings List (Native M3 1.5.0 ListItem groups — zero duplicates)
 // ---------------------------------------------------------------------
 
 @Composable
@@ -175,7 +185,7 @@ fun SettingsCustomizerScreen(
                     iconContainer = MaterialTheme.colorScheme.secondaryContainer,
                     iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                     title = "Compact bottom bar",
-                    subtitle = if (isCompactNav) "52 dp · Icons only" else "64 dp · Icons and labels",
+                    subtitle = if (isCompactNav) "Short bar · Icons only" else "Short bar · Icons and labels",
                     onClick = onToggleCompactNav,
                     trailing = {
                         Switch(
@@ -263,7 +273,7 @@ fun SettingsCustomizerScreen(
 }
 
 // ---------------------------------------------------------------------
-// Theme & Appearance Subpage
+// Theme & Colors Subpage (Native Connected ButtonGroup — no duplicates)
 // ---------------------------------------------------------------------
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -274,15 +284,10 @@ fun DesignCustomizationScreen(
     amoledBlack: Boolean,
     currentPalette: PaletteOption,
     currentCustom: CustomPalette?,
-    currentAppearance: NavigationAppearance,
-    useGoogleSansFlex: Boolean,
     onModeChange: (ThemeMode) -> Unit,
-    onSystemThemeChange: (Boolean) -> Unit,
     onAmoledBlackChange: (Boolean) -> Unit,
     onPaletteChange: (PaletteOption) -> Unit,
     onCustomApply: (CustomPalette) -> Unit,
-    onAppearanceChange: (NavigationAppearance) -> Unit,
-    onGoogleSansFlexChange: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     var showCustom by remember { mutableStateOf(currentCustom != null) }
@@ -299,9 +304,15 @@ fun DesignCustomizationScreen(
     val accentFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val accentFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
 
+    val modeOptions = listOf(
+        Triple(ThemeMode.SYSTEM, "System", Icons.Default.BrightnessAuto),
+        Triple(ThemeMode.LIGHT, "Light", Icons.Default.LightMode),
+        Triple(ThemeMode.DARK, "Dark", Icons.Default.DarkMode),
+    )
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -310,60 +321,56 @@ fun DesignCustomizationScreen(
 
         item {
             SettingsGroup(title = "THEME MODE") {
-                SettingsRow(
-                    icon = Icons.Default.Tune,
-                    iconContainer = MaterialTheme.colorScheme.primaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    title = "Follow system theme",
-                    subtitle = if (systemTheme) "Uses wallpaper dynamic colors" else "Manual theme mode",
-                    onClick = { onSystemThemeChange(!systemTheme) },
-                    trailing = {
-                        Switch(
-                            checked = systemTheme,
-                            onCheckedChange = onSystemThemeChange,
-                        )
-                    },
-                )
-                if (!systemTheme) {
-                    GroupDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ThemeModePill(
-                            label = "Light",
-                            icon = Icons.Default.LightMode,
-                            selected = currentMode == ThemeMode.LIGHT,
-                            onClick = { onModeChange(ThemeMode.LIGHT) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        ThemeModePill(
-                            label = "Dark",
-                            icon = Icons.Default.DarkMode,
-                            selected = currentMode == ThemeMode.DARK,
-                            onClick = { onModeChange(ThemeMode.DARK) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (currentMode == ThemeMode.DARK) {
-                        GroupDivider()
-                        SettingsRow(
-                            icon = Icons.Default.DarkMode,
-                            iconContainer = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            iconTint = MaterialTheme.colorScheme.onSurface,
-                            title = "AMOLED pure black",
-                            subtitle = "True #000000 surfaces in dark mode",
-                            onClick = { onAmoledBlackChange(!amoledBlack) },
-                            trailing = {
-                                Switch(
-                                    checked = amoledBlack,
-                                    onCheckedChange = onAmoledBlackChange,
-                                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    modeOptions.forEachIndexed { index, (mode, label, icon) ->
+                        val checked = currentMode == mode
+                        ToggleButton(
+                            checked = checked,
+                            onCheckedChange = { onModeChange(mode) },
+                            shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                modeOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                             },
-                        )
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { role = Role.RadioButton },
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
+                }
+                if (currentMode == ThemeMode.DARK) {
+                    GroupDivider()
+                    SettingsRow(
+                        icon = Icons.Default.DarkMode,
+                        iconContainer = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        title = "AMOLED pure black",
+                        subtitle = "True #000000 surfaces in dark mode",
+                        onClick = { onAmoledBlackChange(!amoledBlack) },
+                        trailing = {
+                            Switch(
+                                checked = amoledBlack,
+                                onCheckedChange = onAmoledBlackChange,
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -432,48 +439,11 @@ fun DesignCustomizationScreen(
                 }
             }
         }
-
-        item {
-            SettingsGroup(title = "NAVIGATION BAR") {
-                NavigationChoiceRow(
-                    title = "Standard",
-                    subtitle = "64 dp height · icons and labels",
-                    selected = currentAppearance == NavigationAppearance.STANDARD,
-                    onClick = { onAppearanceChange(NavigationAppearance.STANDARD) },
-                )
-                GroupDivider()
-                NavigationChoiceRow(
-                    title = "Compact",
-                    subtitle = "52 dp height · icons only",
-                    selected = currentAppearance == NavigationAppearance.COMPACT,
-                    onClick = { onAppearanceChange(NavigationAppearance.COMPACT) },
-                )
-            }
-        }
-
-        item {
-            SettingsGroup(title = "TYPOGRAPHY") {
-                SettingsRow(
-                    icon = Icons.Default.TextFields,
-                    iconContainer = MaterialTheme.colorScheme.tertiaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    title = "Google Sans Flex",
-                    subtitle = if (useGoogleSansFlex) "Using variable font" else "Using system default font",
-                    onClick = { onGoogleSansFlexChange(!useGoogleSansFlex) },
-                    trailing = {
-                        Switch(
-                            checked = useGoogleSansFlex,
-                            onCheckedChange = onGoogleSansFlexChange,
-                        )
-                    },
-                )
-            }
-        }
     }
 }
 
 // ---------------------------------------------------------------------
-// About App Subpage
+// About App Subpage (Native TopAppBar + LoadingIndicator)
 // ---------------------------------------------------------------------
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -526,7 +496,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -639,10 +609,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     onClick = ::checkForUpdates,
                     trailing = {
                         if (busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
+                            LoadingIndicator(modifier = Modifier.size(28.dp))
                         } else {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -697,29 +664,33 @@ fun AboutAppScreen(onBack: () -> Unit) {
 }
 
 // ---------------------------------------------------------------------
-// Shared Reusable Settings Primitives
+// Shared Reusable Native Settings Primitives
 // ---------------------------------------------------------------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsTopBar(title: String, onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        ExpressiveBackButton(onClick = onBack, contentDescription = "Back", size = 42.dp)
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    TopAppBar(
+        title = {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                )
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+        ),
+    )
 }
 
 @Composable
@@ -765,111 +736,50 @@ private fun SettingsRow(
     onClick: () -> Unit,
     trailing: @Composable () -> Unit = {},
 ) {
-    Row(
+    ListItem(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(iconContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = iconTint,
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
+            .clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = iconTint,
+                )
+            }
+        },
+        headlineContent = {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!subtitle.isNullOrBlank()) {
+        },
+        supportingContent = if (!subtitle.isNullOrBlank()) {
+            {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        trailing()
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ThemeModePill(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val container by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
-        label = "themeModePillBg",
+        } else {
+            null
+        },
+        trailingContent = trailing,
     )
-    val content by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
-        label = "themeModePillFg",
-    )
-    Surface(
-        modifier = modifier
-            .height(48.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        shape = CircleShape,
-        color = container,
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        ) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(label, color = content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
-private fun NavigationChoiceRow(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -888,7 +798,7 @@ private fun PaletteSwatchTile(
         label = "swatchScale",
     )
     val corner by animateDpAsState(
-        targetValue = if (selected) 24.dp else 18.dp,
+        targetValue = if (pressed) 12.dp else if (selected) 24.dp else 18.dp,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
         label = "swatchCorner",
     )
@@ -974,7 +884,7 @@ private fun PaletteSwatchTile(
 }
 
 // ---------------------------------------------------------------------
-// Custom Palette Editor (clean & hoisted motionScheme specs)
+// Optional Custom Palette Editor (clean & hoisted motionScheme specs)
 // ---------------------------------------------------------------------
 
 private enum class CustomColorChannel(val title: String) {

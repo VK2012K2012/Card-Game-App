@@ -57,7 +57,7 @@ object ThemePreferences {
     }
 
     fun readPalette(prefs: SharedPreferences): PaletteOption? =
-        prefs.getString(PALETTE_ID_KEY, null)?.let { PaletteCatalog.all.firstOrNull { option -> option.id == it } }
+        prefs.getString(PALETTE_ID_KEY, null)?.let { PaletteCatalog.byId(it) }
 
     fun writePalette(prefs: SharedPreferences, value: PaletteOption) {
         prefs.edit()

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,17 +43,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,6 +63,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -276,11 +279,6 @@ private fun OnboardingActions(
     val scope = rememberCoroutineScope()
 
     fun trigger(action: () -> Unit) {
-        clickPulse = true
-        scope.launch {
-            delay(190)
-            clickPulse = false
-        }
         action()
     }
 
@@ -405,6 +403,7 @@ private fun WelcomeHero() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CustomizeStep(
     selectedMode: ThemeMode,
@@ -432,14 +431,26 @@ private fun CustomizeStep(
             trailingContent = { Switch(checked = systemTheme, onCheckedChange = null) },
             content = { Text("Adaptive theme") },
         )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
             val modes = listOf(ThemeMode.LIGHT, ThemeMode.DARK)
             modes.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = !systemTheme && selectedMode == mode,
-                    onClick = { onModeChange(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                ) { Text(mode.title) }
+                ToggleButton(
+                    checked = !systemTheme && selectedMode == mode,
+                    onCheckedChange = { onModeChange(mode) },
+                    shapes = if (index == 0) {
+                        ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    } else {
+                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { role = Role.RadioButton },
+                ) {
+                    Text(mode.title)
+                }
             }
         }
         SegmentedListItem(
@@ -447,14 +458,14 @@ private fun CustomizeStep(
             shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             supportingContent = { Text("Use a true black background") },
-            trailingContent = { Switch(checked = amoledBlack, onCheckedChange = onAmoledBlackChange) },
+            trailingContent = { Switch(checked = amoledBlack, onCheckedChange = null) },
             content = { Text("AMOLED black") },
         )
         if (!systemTheme) {
             Text("Palette", style = MaterialTheme.typography.titleMedium)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
-                modifier = Modifier.height(170.dp),
+                modifier = Modifier.heightIn(min = 170.dp, max = 250.dp),
                 contentPadding = PaddingValues(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

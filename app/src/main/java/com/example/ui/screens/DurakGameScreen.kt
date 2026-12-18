@@ -321,7 +321,12 @@ private fun AdaptiveTablePairs(pairs: List<TablePair>) {
                 horizontalArrangement = Arrangement.spacedBy(pairGap)
             ) {
                 itemsIndexed(pairs, key = { _, pair -> pair.attackCard.id }) { _, pair ->
-                    AnimatedTablePair(pair, cardWidth = minCardWidth, cardHeight = minCardWidth * (90f / 61f))
+                    AnimatedTablePair(
+                        pair = pair,
+                        cardWidth = minCardWidth,
+                        cardHeight = minCardWidth * (90f / 61f),
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
         }
@@ -330,14 +335,19 @@ private fun AdaptiveTablePairs(pairs: List<TablePair>) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AnimatedTablePair(pair: TablePair, cardWidth: Dp, cardHeight: Dp) {
+private fun AnimatedTablePair(
+    pair: TablePair,
+    cardWidth: Dp,
+    cardHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
     val spatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .animateContentSize()
             .padding(vertical = 8.dp)
     ) {

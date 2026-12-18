@@ -36,15 +36,13 @@ data class PaletteOption(
 )
 
 private val curatedPaletteOptions = listOf(
-    materialPalette("modern-library", "Modern Library", 0xFF133A2F, 0xFF5C1E2F, 0xFFC7A35E),
-    materialPalette("vineyard-evergreen", "Vineyard Evergreen", 0xFF0F3D2E, 0xFF6B1F33, 0xFF8FBFA4),
-    materialPalette("autumn-terrace", "Autumn Terrace", 0xFF2A6B4F, 0xFF7B2B3F, 0xFFD7C9B2),
-    materialPalette("museum-velvet", "Museum Velvet", 0xFF0A3D3B, 0xFF115E59, 0xFFC9A227),
-    materialPalette("botanical-foil", "Botanical Foil", 0xFF0B6B6B, 0xFF2EC4B6, 0xFFC6A15B),
-    materialPalette("tech-dashboard", "Tech Dashboard", 0xFF064663, 0xFF0EA5A4, 0xFFFBBF24),
-    materialPalette("coastal-wedding", "Coastal Wedding", 0xFF1B998B, 0xFF2D3047, 0xFFD4AF37),
-    materialPalette("winter-evergreen", "Winter Evergreen", 0xFF064E3B, 0xFF0F766E, 0xFFEAB308),
-    materialPalette("burgundy-gold", "Burgundy Gold", 0xFF730000, 0xFF9B000A, 0xFFFFBD00),
+    materialPalette("royal-blue", "Royal Blue", 0xFF1D4ED8, 0xFF3B82F6, 0xFF0EA5E9),
+    materialPalette("iris-violet", "Iris Violet", 0xFF6D28D9, 0xFF8B5CF6, 0xFFEC4899),
+    materialPalette("emerald-felt", "Emerald Felt", 0xFF047857, 0xFF10B981, 0xFFD97706),
+    materialPalette("crimson-club", "Crimson Club", 0xFFB91C1C, 0xFFEF4444, 0xFFF59E0B),
+    materialPalette("amber-gold", "Amber Gold", 0xFFB45309, 0xFFF59E0B, 0xFF0F766E),
+    materialPalette("teal-lagoon", "Teal Lagoon", 0xFF0F766E, 0xFF14B8A6, 0xFF6366F1),
+    materialPalette("rose-quartz", "Rose Quartz", 0xFFBE185D, 0xFFEC4899, 0xFF8B5CF6),
 )
 
 private fun materialPalette(
@@ -74,13 +72,13 @@ object PaletteCatalog {
 
     fun byId(id: String?): PaletteOption {
         val legacyId = when (id) {
-            "auto" -> "modern-library"
-            "coral", "sunset" -> "autumn-terrace"
-            "pink" -> "coastal-wedding"
-            "violet", "ocean", "indigo" -> "tech-dashboard"
-            "amber" -> "burgundy-gold"
-            "forest" -> "vineyard-evergreen"
-            "teal" -> "botanical-foil"
+            "auto", "ocean", "indigo", "tech-dashboard" -> "royal-blue"
+            "violet" -> "iris-violet"
+            "forest", "modern-library", "vineyard-evergreen", "winter-evergreen" -> "emerald-felt"
+            "coral", "sunset", "autumn-terrace", "burgundy-gold" -> "crimson-club"
+            "amber" -> "amber-gold"
+            "teal", "museum-velvet", "botanical-foil" -> "teal-lagoon"
+            "pink", "coastal-wedding" -> "rose-quartz"
             else -> id
         }
         return all.firstOrNull { it.id == legacyId } ?: featured.first()
@@ -144,12 +142,12 @@ private fun schemeFromSeeds(
     val primaryContainer = accessibleTone(primarySeed, if (dark) 28f else 90f)
     val secondaryContainer = accessibleTone(secondarySeed, if (dark) 27f else 90f)
     val tertiaryContainer = accessibleTone(tertiarySeed, if (dark) 30f else 90f)
-    val darkBackground = tintSurface(Color(0xFF101411), primarySeed, 0.08f)
-    val darkSurface = tintSurface(Color(0xFF141A16), primarySeed, 0.10f)
-    val darkSurfaceLow = tintSurface(Color(0xFF1A211C), primarySeed, 0.12f)
-    val darkSurfaceContainer = tintSurface(Color(0xFF202922), primarySeed, 0.14f)
-    val darkSurfaceHigh = tintSurface(Color(0xFF29342C), primarySeed, 0.16f)
-    val darkSurfaceHighest = tintSurface(Color(0xFF334037), primarySeed, 0.18f)
+    val darkBackground = tintSurface(Color(0xFF111216), primarySeed, 0.05f)
+    val darkSurface = tintSurface(Color(0xFF15161B), primarySeed, 0.06f)
+    val darkSurfaceLow = tintSurface(Color(0xFF1B1C22), primarySeed, 0.07f)
+    val darkSurfaceContainer = tintSurface(Color(0xFF212229), primarySeed, 0.08f)
+    val darkSurfaceHigh = tintSurface(Color(0xFF2B2C35), primarySeed, 0.09f)
+    val darkSurfaceHighest = tintSurface(Color(0xFF353742), primarySeed, 0.10f)
 
     return if (dark) {
         darkColorScheme(
@@ -195,14 +193,19 @@ private fun schemeFromSeeds(
             onTertiary = bestOnColor(tertiary),
             tertiaryContainer = tertiaryContainer,
             onTertiaryContainer = bestOnColor(tertiaryContainer),
-            background = tintSurface(Color(0xFFFFF9F0), tertiarySeed, 0.035f),
-            onBackground = Color(0xFF1B1C18),
-            surface = tintSurface(Color(0xFFFFFCF7), tertiarySeed, 0.025f),
-            onSurface = Color(0xFF1B1C18),
-            surfaceVariant = tintSurface(Color(0xFFE9E4D9), secondarySeed, 0.035f),
-            onSurfaceVariant = Color(0xFF484A43),
-            outline = Color(0xFF77796F),
-            outlineVariant = Color(0xFFC8C6BB),
+            background = tintSurface(Color(0xFFF8F9FC), primarySeed, 0.02f),
+            onBackground = Color(0xFF191C22),
+            surface = tintSurface(Color(0xFFFFFFFF), primarySeed, 0.015f),
+            onSurface = Color(0xFF191C22),
+            surfaceVariant = tintSurface(Color(0xFFE5E8F0), primarySeed, 0.04f),
+            onSurfaceVariant = Color(0xFF444854),
+            outline = Color(0xFF737784),
+            outlineVariant = Color(0xFFC4C8D4),
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = tintSurface(Color(0xFFF3F5FA), primarySeed, 0.025f),
+            surfaceContainer = tintSurface(Color(0xFFECEFF6), primarySeed, 0.035f),
+            surfaceContainerHigh = tintSurface(Color(0xFFE6EAF3), primarySeed, 0.045f),
+            surfaceContainerHighest = tintSurface(Color(0xFFDFE4EF), primarySeed, 0.055f),
         )
     }
 }

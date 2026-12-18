@@ -45,10 +45,6 @@ fun CardGameTheme(
         context,
     ) {
         when {
-            themeMode == ThemeMode.SYSTEM && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                if (effectiveDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-            themeMode == ThemeMode.SYSTEM -> if (effectiveDark) DeepForestDarkColors else DeepForestLightColors
             customPalette != null -> if (effectiveDark) {
                 darkSchemeForCustom(customPalette).withManualDarkBackground(amoledBlack)
             } else {
@@ -58,6 +54,9 @@ fun CardGameTheme(
                 darkSchemeForPalette(paletteOption).withManualDarkBackground(amoledBlack)
             } else {
                 lightSchemeForPalette(paletteOption).withManualLightBackground()
+            }
+            themeMode == ThemeMode.SYSTEM && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                if (effectiveDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
             effectiveDark -> darkColorsFor(colorPreset).withManualDarkBackground(amoledBlack)
             else -> lightColorsFor(colorPreset).withManualLightBackground()
@@ -81,11 +80,37 @@ fun CardGameTheme(
         animationSpec = effectsSpec,
         label = "themeSurface",
     )
-    val resolvedScheme = remember(colorScheme, animatedPrimary, animatedBackground, animatedSurface) {
+    val animatedSecondary by animateColorAsState(
+        targetValue = colorScheme.secondary,
+        animationSpec = effectsSpec,
+        label = "themeSecondary",
+    )
+    val animatedSurfaceContainer by animateColorAsState(
+        targetValue = colorScheme.surfaceContainer,
+        animationSpec = effectsSpec,
+        label = "themeSurfaceContainer",
+    )
+    val animatedSurfaceContainerLow by animateColorAsState(
+        targetValue = colorScheme.surfaceContainerLow,
+        animationSpec = effectsSpec,
+        label = "themeSurfaceContainerLow",
+    )
+    val resolvedScheme = remember(
+        colorScheme,
+        animatedPrimary,
+        animatedSecondary,
+        animatedBackground,
+        animatedSurface,
+        animatedSurfaceContainer,
+        animatedSurfaceContainerLow,
+    ) {
         colorScheme.copy(
             primary = animatedPrimary,
+            secondary = animatedSecondary,
             background = animatedBackground,
             surface = animatedSurface,
+            surfaceContainer = animatedSurfaceContainer,
+            surfaceContainerLow = animatedSurfaceContainerLow,
         )
     }
 
@@ -99,7 +124,7 @@ fun CardGameTheme(
 }
 
 private fun ColorScheme.withManualLightBackground(): ColorScheme = copy(
-    surfaceContainerLowest = background,
+    surfaceContainerLowest = Color(0xFFFFFFFF),
 )
 
 private fun ColorScheme.withManualDarkBackground(amoledBlack: Boolean): ColorScheme = if (amoledBlack) {

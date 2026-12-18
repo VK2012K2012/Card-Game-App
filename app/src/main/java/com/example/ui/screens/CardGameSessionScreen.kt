@@ -6,6 +6,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -176,7 +179,16 @@ private fun CrazyEightsSession(names: List<String>, onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Top card", style = MaterialTheme.typography.labelMedium, color = tableSecondaryTextColor())
-                            PlayingCardView(card = state.topCard, width = 68.dp, height = 100.dp, isSelectable = false)
+                            AnimatedContent(
+                                targetState = state.topCard,
+                                transitionSpec = {
+                                    (slideInVertically { it / 3 } + scaleIn(initialScale = 0.86f) + fadeIn())
+                                        .togetherWith(scaleOut(targetScale = 0.9f) + fadeOut())
+                                },
+                                label = "crazyEightsTopCard",
+                            ) { topCard ->
+                                PlayingCardView(card = topCard, width = 68.dp, height = 100.dp, isSelectable = false)
+                            }
                         }
                         Column {
                             Text("Active suit", style = MaterialTheme.typography.labelMedium, color = tableSecondaryTextColor())
@@ -197,6 +209,7 @@ private fun CrazyEightsSession(names: List<String>, onBack: () -> Unit) {
                     items(player.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
                         PlayingCardView(
                             card = card,
+                            modifier = Modifier.animateItem(),
                             width = 60.dp,
                             height = 88.dp,
                             isSelectable = engine.canPlay(state, card),
@@ -280,12 +293,22 @@ private fun WarSession(names: List<String>, onBack: () -> Unit) {
             ) {
                 SessionTable {
                     StatusLine(state.message)
-                    AnimatedVisibility(visible = state.battleCards.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                    AnimatedVisibility(
+                        visible = state.battleCards.isNotEmpty(),
+                        enter = slideInVertically { it / 4 } + scaleIn(initialScale = 0.9f) + fadeIn(),
+                        exit = scaleOut(targetScale = 0.9f) + fadeOut(),
+                    ) {
                         Column {
                             Text("Last battle", style = MaterialTheme.typography.labelMedium, color = tableSecondaryTextColor())
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(state.battleCards, key = { it.id }) { card ->
-                                    PlayingCardView(card = card, width = 48.dp, height = 70.dp, isSelectable = false)
+                                    PlayingCardView(
+                                        card = card,
+                                        modifier = Modifier.animateItem(),
+                                        width = 48.dp,
+                                        height = 70.dp,
+                                        isSelectable = false,
+                                    )
                                 }
                             }
                         }

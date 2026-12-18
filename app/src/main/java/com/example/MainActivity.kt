@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -51,11 +52,14 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -144,9 +149,7 @@ class MainActivity : ComponentActivity() {
                     ?: NavigationAppearance.STANDARD
             }
             val savedThemeMode = remember {
-                ThemePreferences.readMode(appearancePreferences).let { mode ->
-                    if (mode == ThemeMode.SYSTEM) ThemeMode.LIGHT else mode
-                }
+                ThemePreferences.readMode(appearancePreferences)
             }
             val savedSystemTheme = remember { ThemePreferences.readSystemTheme(appearancePreferences) }
             val savedAmoledBlack = remember { ThemePreferences.readAmoledBlack(appearancePreferences) }
@@ -196,12 +199,12 @@ class MainActivity : ComponentActivity() {
             }
 
             fun updateThemeMode(mode: ThemeMode) {
-                val manualMode = if (mode == ThemeMode.DARK) ThemeMode.DARK else ThemeMode.LIGHT
-                themeMode = manualMode
-                systemTheme = false
-                if (manualMode == ThemeMode.LIGHT) amoledBlack = false
-                ThemePreferences.writeMode(appearancePreferences, manualMode)
-                ThemePreferences.writeSystemTheme(appearancePreferences, false)
+                themeMode = mode
+                val useSystem = mode == ThemeMode.SYSTEM
+                systemTheme = useSystem
+                if (mode == ThemeMode.LIGHT) amoledBlack = false
+                ThemePreferences.writeMode(appearancePreferences, mode)
+                ThemePreferences.writeSystemTheme(appearancePreferences, useSystem)
                 ThemePreferences.writeAmoledBlack(appearancePreferences, amoledBlack)
             }
 
@@ -275,9 +278,10 @@ class MainActivity : ComponentActivity() {
                     controller.isAppearanceLightNavigationBars = lightBars
                 }
 
-                if (activeCardGame != null) {
+                val cardGameId = activeCardGame
+                if (cardGameId != null) {
                     CardGameSessionScreen(
-                        gameId = activeCardGame!!,
+                        gameId = cardGameId,
                         playerCount = activeCardGamePlayerCount,
                         onBack = { activeCardGame = null },
                     )
@@ -376,20 +380,15 @@ class MainActivity : ComponentActivity() {
                                             onGoogleSansFlexChange = ::updateGoogleSansFlex,
                                         )
                                         SettingsPage.DESIGN -> DesignCustomizationScreen(
-                                            currentMode = themeMode,
+                                            currentMode = if (systemTheme) ThemeMode.SYSTEM else themeMode,
                                             systemTheme = systemTheme,
                                             amoledBlack = amoledBlack,
                                             currentPalette = paletteOption ?: PaletteCatalog.featured.first(),
                                             currentCustom = customPalette,
-                                            currentAppearance = navigationAppearance,
-                                            useGoogleSansFlex = useGoogleSansFlex,
                                             onModeChange = ::updateThemeMode,
-                                            onSystemThemeChange = ::updateSystemTheme,
                                             onAmoledBlackChange = ::updateAmoledBlack,
                                             onPaletteChange = ::updatePalette,
                                             onCustomApply = ::updateCustomPalette,
-                                            onAppearanceChange = ::updateAppearance,
-                                            onGoogleSansFlexChange = ::updateGoogleSansFlex,
                                             onBack = { settingsPage = SettingsPage.DIRECTORY },
                                         )
                                         SettingsPage.ABOUT -> AboutAppScreen(
@@ -546,9 +545,9 @@ private fun Material3ExpressiveNavigationRail(
 }
 
 /**
- * Play Store / official M3 Expressive Short Navigation Bar:
- * - Standard: 64dp content height with crisp 12sp labels
- * - Compact: 52dp icon-only slim bar
+ * Official Material 3 Expressive 1.5.0 native ShortNavigationBar.
+ * - Standard: icons and labels
+ * - Compact: icons only
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -558,95 +557,33 @@ private fun ShortExpressiveNavigationBar(
     onDestinationChange: (RootDestination) -> Unit,
 ) {
     val isCompact = appearance == NavigationAppearance.COMPACT
-    val barHeight = if (isCompact) 52.dp else 64.dp
-    val pillWidthSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp,
+    val iconSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    ShortNavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        windowInsets = NavigationBarDefaults.windowInsets,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        RootDestination.entries.forEach { item ->
+            val selected = destination == item
+            val iconScale by animateFloatAsState(
+                targetValue = if (selected) 1.1f else 1f,
+                animationSpec = iconSpec,
+                label = "navIconScale_${item.name}",
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(barHeight)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                RootDestination.entries.forEach { item ->
-                    val selected = destination == item
-                    val pillWidth by animateDpAsState(
-                        targetValue = if (selected) 56.dp else 0.dp,
-                        animationSpec = pillWidthSpec,
-                        label = "navPillWidth",
+            ShortNavigationBarItem(
+                selected = selected,
+                onClick = { onDestinationChange(item) },
+                icon = {
+                    Icon(
+                        imageVector = iconFor(item, selected),
+                        contentDescription = item.label,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
                     )
-                    val interactionSource = remember { MutableInteractionSource() }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .semantics {
-                                this.selected = selected
-                            }
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = { onDestinationChange(item) },
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier.height(if (isCompact) 32.dp else 28.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (pillWidth > 0.dp) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(pillWidth)
-                                        .height(if (isCompact) 32.dp else 28.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                                )
-                            }
-                            Icon(
-                                imageVector = iconFor(item, selected),
-                                contentDescription = item.label,
-                                modifier = Modifier.size(22.dp),
-                                tint = if (selected) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                        if (!isCompact) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = item.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 14.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
+                },
+                label = if (isCompact) null else ({ Text(item.label) }),
+            )
         }
     }
 }

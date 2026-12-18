@@ -262,24 +262,8 @@ fun HomeHubScreen(
                             val trailingInteractionSource = remember { MutableInteractionSource() }
                             val leadingPressed by leadingInteractionSource.collectIsPressedAsState()
                             val trailingPressed by trailingInteractionSource.collectIsPressedAsState()
-                            var leadingClickToken by remember { mutableIntStateOf(0) }
-                            var trailingClickToken by remember { mutableIntStateOf(0) }
-                            var leadingClickPulse by remember { mutableStateOf(false) }
-                            var trailingClickPulse by remember { mutableStateOf(false) }
-                            LaunchedEffect(leadingClickToken) {
-                                if (leadingClickToken == 0) return@LaunchedEffect
-                                leadingClickPulse = true
-                                delay(190)
-                                leadingClickPulse = false
-                            }
-                            LaunchedEffect(trailingClickToken) {
-                                if (trailingClickToken == 0) return@LaunchedEffect
-                                trailingClickPulse = true
-                                delay(190)
-                                trailingClickPulse = false
-                            }
-                            val leadingActive = leadingPressed || leadingClickPulse
-                            val trailingActive = trailingPressed || trailingClickPulse
+                            val leadingActive = leadingPressed
+                            val trailingActive = trailingPressed
                             val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
                             val fastSpatialDp = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
                             val leadingScale by animateFloatAsState(
@@ -326,22 +310,18 @@ fun HomeHubScreen(
                                             scaleY = leadingScale
                                         },
                                     onClick = {
-                                        leadingClickToken += 1
-                                        buttonScope.launch {
-                                            delay(90)
-                                            if (selectedGame == CardGameId.DURAK) {
-                                                onStartDurak(
-                                                    LocalMatchSetup(
-                                                        playerCount = playerCount,
-                                                        deckSize = deckSize,
-                                                        gameMode = gameMode,
-                                                        botDifficulty = botDifficulty,
-                                                        opponentEngine = OpponentEngine.CLASSIC
-                                                    ).normalized()
-                                                )
-                                            } else {
-                                                onStartCardGame(selectedGame, playerCount)
-                                            }
+                                        if (selectedGame == CardGameId.DURAK) {
+                                            onStartDurak(
+                                                LocalMatchSetup(
+                                                    playerCount = playerCount,
+                                                    deckSize = deckSize,
+                                                    gameMode = gameMode,
+                                                    botDifficulty = botDifficulty,
+                                                    opponentEngine = OpponentEngine.CLASSIC
+                                                ).normalized()
+                                            )
+                                        } else {
+                                            onStartCardGame(selectedGame, playerCount)
                                         }
                                     },
                                     shape = RoundedCornerShape(
@@ -370,7 +350,6 @@ fun HomeHubScreen(
                                     Button(
                                         modifier = Modifier.fillMaxSize().testTag("play-menu-arrow"),
                                         onClick = {
-                                            trailingClickToken += 1
                                             if (modeMenuExpanded) settingsSection = null
                                             modeMenuExpanded = !modeMenuExpanded
                                         },
