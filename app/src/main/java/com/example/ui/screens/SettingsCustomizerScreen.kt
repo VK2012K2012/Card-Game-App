@@ -95,6 +95,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.NavigationAppearance
 import com.example.ui.theme.CustomPalette
 import com.example.ui.theme.PaletteCatalog
 import com.example.ui.theme.PaletteOption
