@@ -286,13 +286,13 @@ class MainActivity : ComponentActivity() {
                     isInMatch -> "durak"
                     else -> "hub"
                 }
+                val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
                 AnimatedContent(
                     targetState = rootViewKey,
                     transitionSpec = {
                         val enteringGame = targetState != "hub"
-                        val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                        val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                        val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
                         if (enteringGame) {
                             (slideInVertically(initialOffsetY = { it / 16 }) +
                                 scaleIn(initialScale = 0.96f, animationSpec = spatialSpec) +
