@@ -1,4 +1,4 @@
-# Card Game Hub — v1.0.0
+# Card Game Hub — v1.0.1
 
 A native Android card game collection built with **Jetpack Compose** and **Material 3 Expressive (`1.5.0`)**.
 
@@ -20,4 +20,4 @@ A native Android card game collection built with **Jetpack Compose** and **Mater
 - Room `2.8.4` for local match statistics & history
 
 ## Download
-Download **`Card-Game-Hub-v1.0.0.apk`** from [Releases](https://github.com/VK2012K2012/Card-Game-App/releases/latest).
+Download **`Card-Game-Hub-v1.0.1.apk`** from [Releases](https://github.com/VK2012K2012/Card-Game-App/releases/latest).

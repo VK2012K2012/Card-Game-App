@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material.icons.Icons
@@ -56,6 +57,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,7 +152,8 @@ private fun MatchHeader(gameState: DurakGameState, onExitGame: () -> Unit) {
         ExpressiveBackButton(
             onClick = onExitGame,
             contentDescription = "Leave match",
-            size = 42.dp,
+            size = 48.dp,
+            tint = primaryText,
         )
 
         Text(
@@ -205,10 +209,24 @@ private fun OpponentRail(gameState: DurakGameState) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GameTable(gameState: DurakGameState, modifier: Modifier) {
+    var tableEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { tableEntered = true }
+    val tableProgress by animateFloatAsState(
+        targetValue = if (tableEntered) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
+        label = "gameTableEntrance"
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .graphicsLayer {
+                alpha = tableProgress.coerceIn(0f, 1f)
+                val scale = 0.95f + 0.05f * tableProgress
+                scaleX = scale
+                scaleY = scale
+                translationY = (1f - tableProgress) * 28f
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -705,7 +723,7 @@ private fun HandTray(
     val accentText = tableAccentTextColor()
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = ExpressiveCorners.ExtraExtraLarge,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 3.dp
     ) {
@@ -758,6 +776,7 @@ private fun HandTray(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AdaptiveHandRow(
     hand: List<GameCard>,
@@ -776,15 +795,31 @@ private fun AdaptiveHandRow(
         val adaptiveWidth = (availableWidth / cardCount).coerceIn(44.dp, 61.dp)
         val adaptiveHeight = adaptiveWidth * (90f / 61f)
 
+        val dealSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(gap),
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.Bottom
         ) {
-            hand.forEach { card ->
+            hand.forEachIndexed { index, card ->
+                var cardAppeared by remember(card.id) { mutableStateOf(false) }
+                LaunchedEffect(card.id) { cardAppeared = true }
+                val dealProgress by animateFloatAsState(
+                    targetValue = if (cardAppeared) 1f else 0f,
+                    animationSpec = dealSpatialSpec,
+                    label = "cardDealEntrance"
+                )
                 PlayingCardView(
                     card = card,
-                    modifier = Modifier.testTag("human-hand-card"),
+                    modifier = Modifier
+                        .testTag("human-hand-card")
+                        .graphicsLayer {
+                            alpha = dealProgress.coerceIn(0f, 1f)
+                            translationY = (1f - dealProgress) * (28f + index * 10f)
+                            val s = 0.88f + 0.12f * dealProgress
+                            scaleX = s
+                            scaleY = s
+                        },
                     width = adaptiveWidth,
                     height = adaptiveHeight,
                     isSelectable = isHumanTurn,

@@ -267,34 +267,39 @@ fun HomeHubScreen(
                             val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
                             val fastSpatialDp = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
                             val leadingScale by animateFloatAsState(
-                                targetValue = if (leadingActive) 0.96f else 1f,
+                                targetValue = if (leadingActive) 0.95f else 1f,
                                 animationSpec = fastSpatialFloat,
                                 label = "leadingButtonPress"
                             )
                             val trailingScale by animateFloatAsState(
-                                targetValue = if (trailingActive) 0.96f else 1f,
+                                targetValue = if (trailingActive) 0.94f else 1f,
                                 animationSpec = fastSpatialFloat,
                                 label = "trailingButtonPress"
                             )
                             val leadingOuterCorner by animateDpAsState(
-                                targetValue = if (leadingActive) 22.dp else 36.dp,
+                                targetValue = if (leadingActive) 14.dp else 38.dp,
                                 animationSpec = fastSpatialDp,
                                 label = "leadingButtonOuterCorner"
                             )
                             val leadingInnerCorner by animateDpAsState(
-                                targetValue = if (leadingActive) 8.dp else 14.dp,
+                                targetValue = if (leadingActive) 10.dp else 12.dp,
                                 animationSpec = fastSpatialDp,
                                 label = "leadingButtonInnerCorner"
                             )
                             val trailingOuterCorner by animateDpAsState(
-                                targetValue = if (trailingActive) 22.dp else 36.dp,
+                                targetValue = if (modeMenuExpanded) 38.dp else if (trailingActive) 12.dp else 38.dp,
                                 animationSpec = fastSpatialDp,
                                 label = "trailingButtonOuterCorner"
                             )
                             val trailingInnerCorner by animateDpAsState(
-                                targetValue = if (trailingActive) 8.dp else 14.dp,
+                                targetValue = if (modeMenuExpanded) 38.dp else if (trailingActive) 12.dp else 12.dp,
                                 animationSpec = fastSpatialDp,
                                 label = "trailingButtonInnerCorner"
+                            )
+                            val arrowRotation by animateFloatAsState(
+                                targetValue = if (modeMenuExpanded) 180f else 0f,
+                                animationSpec = fastSpatialFloat,
+                                label = "playMenuArrowRotation"
                             )
                                 Row(
                                     modifier = Modifier.fillMaxSize(),
@@ -364,7 +369,10 @@ fun HomeHubScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.ArrowDropDown,
-                                            contentDescription = if (modeMenuExpanded) "Close game menu" else "Open game menu"
+                                            contentDescription = if (modeMenuExpanded) "Close game menu" else "Open game menu",
+                                            modifier = Modifier.graphicsLayer {
+                                                rotationZ = arrowRotation
+                                            }
                                         )
                                     }
                                 }
