@@ -38,6 +38,12 @@ data class GitHubReleaseInfo(
     val apk: GitHubReleaseAsset,
 )
 
+sealed class UpdateCheckResult {
+    data class UpToDate(val latestVersion: String) : UpdateCheckResult()
+    data class UpdateAvailable(val latestVersion: String, val releaseUrl: String) : UpdateCheckResult()
+    data class Failed(val message: String) : UpdateCheckResult()
+}
+
 object GitHubUpdateChecker {
     suspend fun fetchLatestRelease(): GitHubReleaseInfo = withContext(Dispatchers.IO) {
         val connection = (URL(GITHUB_RELEASES_URL).openConnection() as HttpURLConnection).apply {
@@ -56,6 +62,22 @@ object GitHubUpdateChecker {
             connection.disconnect()
         }
     }
+
+    suspend fun checkLatestRelease(currentVersion: String): UpdateCheckResult =
+        try {
+            val release = fetchLatestRelease()
+            val latest = release.tagName.removePrefix("v").ifBlank { release.tagName }
+            if (isNewerVersion(latest, currentVersion)) {
+                UpdateCheckResult.UpdateAvailable(
+                    latestVersion = latest,
+                    releaseUrl = release.pageUrl.ifBlank { GITHUB_RELEASES_PAGE_URL },
+                )
+            } else {
+                UpdateCheckResult.UpToDate(latestVersion = latest)
+            }
+        } catch (error: Throwable) {
+            UpdateCheckResult.Failed(error.message ?: "Unable to check for updates")
+        }
 
     fun parseRelease(json: String): GitHubReleaseInfo {
         val root = JSONObject(json)
