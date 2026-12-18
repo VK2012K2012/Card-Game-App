@@ -36,13 +36,14 @@ data class PaletteOption(
 )
 
 private val curatedPaletteOptions = listOf(
-    materialPalette("royal-blue", "Royal Blue", 0xFF1D4ED8, 0xFF3B82F6, 0xFF0EA5E9),
-    materialPalette("iris-violet", "Iris Violet", 0xFF6D28D9, 0xFF8B5CF6, 0xFFEC4899),
-    materialPalette("emerald-felt", "Emerald Felt", 0xFF047857, 0xFF10B981, 0xFFD97706),
-    materialPalette("crimson-club", "Crimson Club", 0xFFB91C1C, 0xFFEF4444, 0xFFF59E0B),
-    materialPalette("amber-gold", "Amber Gold", 0xFFB45309, 0xFFF59E0B, 0xFF0F766E),
-    materialPalette("teal-lagoon", "Teal Lagoon", 0xFF0F766E, 0xFF14B8A6, 0xFF6366F1),
-    materialPalette("rose-quartz", "Rose Quartz", 0xFFBE185D, 0xFFEC4899, 0xFF8B5CF6),
+    materialPalette("pixel-blue", "Blue", 0xFF1B6EF3, 0xFF5391F5, 0xFF00BFA5),
+    materialPalette("lavender", "Lavender", 0xFF6750A4, 0xFF9A82DB, 0xFFD0BCFF),
+    materialPalette("sage-green", "Sage", 0xFF386A20, 0xFF69A14A, 0xFFA5D6A7),
+    materialPalette("ocean-teal", "Teal", 0xFF006A6A, 0xFF26A69A, 0xFF4DD0E1),
+    materialPalette("terracotta", "Terracotta", 0xFFB33B15, 0xFFE06D44, 0xFFFFB74D),
+    materialPalette("sunset-gold", "Amber", 0xFF9A6B00, 0xFFE6A100, 0xFFFFD54F),
+    materialPalette("berry-rose", "Rose", 0xFFB0255E, 0xFFE0528A, 0xFFF48FB1),
+    materialPalette("slate-graphite", "Graphite", 0xFF455A64, 0xFF78909C, 0xFF90CAF9),
 )
 
 private fun materialPalette(
@@ -72,13 +73,13 @@ object PaletteCatalog {
 
     fun byId(id: String?): PaletteOption {
         val legacyId = when (id) {
-            "auto", "ocean", "indigo", "tech-dashboard" -> "royal-blue"
-            "violet" -> "iris-violet"
-            "forest", "modern-library", "vineyard-evergreen", "winter-evergreen" -> "emerald-felt"
-            "coral", "sunset", "autumn-terrace", "burgundy-gold" -> "crimson-club"
-            "amber" -> "amber-gold"
-            "teal", "museum-velvet", "botanical-foil" -> "teal-lagoon"
-            "pink", "coastal-wedding" -> "rose-quartz"
+            "auto", "ocean", "indigo", "tech-dashboard", "royal-blue" -> "pixel-blue"
+            "violet", "iris-violet" -> "lavender"
+            "forest", "modern-library", "vineyard-evergreen", "winter-evergreen", "emerald-felt" -> "sage-green"
+            "coral", "sunset", "autumn-terrace", "burgundy-gold", "crimson-club" -> "terracotta"
+            "amber", "amber-gold" -> "sunset-gold"
+            "teal", "museum-velvet", "botanical-foil", "teal-lagoon" -> "ocean-teal"
+            "pink", "coastal-wedding", "rose-quartz" -> "berry-rose"
             else -> id
         }
         return all.firstOrNull { it.id == legacyId } ?: featured.first()

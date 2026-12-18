@@ -363,7 +363,7 @@ private fun AnimatedTablePair(
                     width = cardWidth,
                     height = cardHeight,
                     isSelectable = false,
-                    modifier = Modifier.graphicsLayer { rotationZ = 4.5f },
+                    modifier = Modifier.graphicsLayer { rotationZ = 0f },
                 )
             }
         }
@@ -387,26 +387,24 @@ private fun DeckStatus(gameState: DurakGameState) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier.size(width = 92.dp, height = 62.dp),
-                contentAlignment = Alignment.CenterStart
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (gameState.deck.isNotEmpty()) {
                     PlayingCardView(
                         card = GameCard("deck_back", gameState.trumpSuit, Rank.ACE, isFaceUp = false),
-                        width = 38.dp,
-                        height = 56.dp,
+                        width = 40.dp,
+                        height = 58.dp,
                         isSelectable = false,
-                        modifier = Modifier.padding(start = 2.dp)
                     )
                 }
                 gameState.trumpCard?.let {
                     PlayingCardView(
                         card = it,
-                        width = 38.dp,
-                        height = 56.dp,
+                        width = 40.dp,
+                        height = 58.dp,
                         isSelectable = false,
-                        modifier = Modifier.padding(start = 48.dp)
                     )
                 }
             }

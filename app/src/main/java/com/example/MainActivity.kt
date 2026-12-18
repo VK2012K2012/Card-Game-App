@@ -16,7 +16,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -278,29 +281,58 @@ class MainActivity : ComponentActivity() {
                     controller.isAppearanceLightNavigationBars = lightBars
                 }
 
-                val cardGameId = activeCardGame
-                if (cardGameId != null) {
-                    CardGameSessionScreen(
-                        gameId = cardGameId,
-                        playerCount = activeCardGamePlayerCount,
-                        onBack = { activeCardGame = null },
-                    )
-                } else if (isInMatch) {
-                    DurakGameScreen(
-                        gameState = gameState,
-                        selectedCard = selectedCard,
-                        onSelectCard = viewModel::selectCard,
-                        onPlayAttack = viewModel::playHumanAttack,
-                        onPlayDefend = viewModel::playHumanDefend,
-                        onTransferCard = viewModel::playHumanTransfer,
-                        onFinishRound = viewModel::humanFinishRound,
-                        onPassThrowIn = viewModel::humanPassThrowIn,
-                        onTakeTable = viewModel::humanTakeTable,
-                        onExitGame = {
-                            if (gameState.isGameOver) returnToLobby() else showExitMatchDialog = true
-                        },
-                    )
-                } else {
+                val rootViewKey = when {
+                    activeCardGame != null -> "card:${activeCardGame?.name}"
+                    isInMatch -> "durak"
+                    else -> "hub"
+                }
+                AnimatedContent(
+                    targetState = rootViewKey,
+                    transitionSpec = {
+                        val enteringGame = targetState != "hub"
+                        val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                        val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                        val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+                        if (enteringGame) {
+                            (slideInVertically(initialOffsetY = { it / 16 }) +
+                                scaleIn(initialScale = 0.96f, animationSpec = spatialSpec) +
+                                fadeIn(fadeInSpec))
+                                .togetherWith(
+                                    scaleOut(targetScale = 0.97f, animationSpec = spatialSpec) +
+                                        fadeOut(fadeOutSpec)
+                                )
+                        } else {
+                            (scaleIn(initialScale = 0.97f, animationSpec = spatialSpec) + fadeIn(fadeInSpec))
+                                .togetherWith(
+                                    scaleOut(targetScale = 0.96f, animationSpec = spatialSpec) + fadeOut(fadeOutSpec)
+                                )
+                        }
+                    },
+                    label = "rootGameTransition",
+                ) { viewKey ->
+                    val cardGameId = activeCardGame
+                    if (viewKey.startsWith("card:") && cardGameId != null) {
+                        CardGameSessionScreen(
+                            gameId = cardGameId,
+                            playerCount = activeCardGamePlayerCount,
+                            onBack = { activeCardGame = null },
+                        )
+                    } else if (viewKey == "durak") {
+                        DurakGameScreen(
+                            gameState = gameState,
+                            selectedCard = selectedCard,
+                            onSelectCard = viewModel::selectCard,
+                            onPlayAttack = viewModel::playHumanAttack,
+                            onPlayDefend = viewModel::playHumanDefend,
+                            onTransferCard = viewModel::playHumanTransfer,
+                            onFinishRound = viewModel::humanFinishRound,
+                            onPassThrowIn = viewModel::humanPassThrowIn,
+                            onTakeTable = viewModel::humanTakeTable,
+                            onExitGame = {
+                                if (gameState.isGameOver) returnToLobby() else showExitMatchDialog = true
+                            },
+                        )
+                    } else {
                     AppRootScaffold(
                         destination = destination,
                         appearance = navigationAppearance,
@@ -364,10 +396,21 @@ class MainActivity : ComponentActivity() {
                                                 palette = paletteOption,
                                                 hasCustom = customPalette != null,
                                             ),
-                                            currentAppearance = navigationAppearance,
-                                            useGoogleSansFlex = useGoogleSansFlex,
                                             onOpenDesign = { settingsPage = SettingsPage.DESIGN },
                                             onOpenAbout = { settingsPage = SettingsPage.ABOUT },
+                                        )
+                                        SettingsPage.DESIGN -> DesignCustomizationScreen(
+                                            currentMode = if (systemTheme) ThemeMode.SYSTEM else themeMode,
+                                            systemTheme = systemTheme,
+                                            amoledBlack = amoledBlack,
+                                            currentPalette = paletteOption ?: PaletteCatalog.featured.first(),
+                                            currentCustom = customPalette,
+                                            currentAppearance = navigationAppearance,
+                                            useGoogleSansFlex = useGoogleSansFlex,
+                                            onModeChange = ::updateThemeMode,
+                                            onAmoledBlackChange = ::updateAmoledBlack,
+                                            onPaletteChange = ::updatePalette,
+                                            onCustomApply = ::updateCustomPalette,
                                             onToggleCompactNav = {
                                                 updateAppearance(
                                                     if (navigationAppearance == NavigationAppearance.COMPACT) {
@@ -378,17 +421,6 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             },
                                             onGoogleSansFlexChange = ::updateGoogleSansFlex,
-                                        )
-                                        SettingsPage.DESIGN -> DesignCustomizationScreen(
-                                            currentMode = if (systemTheme) ThemeMode.SYSTEM else themeMode,
-                                            systemTheme = systemTheme,
-                                            amoledBlack = amoledBlack,
-                                            currentPalette = paletteOption ?: PaletteCatalog.featured.first(),
-                                            currentCustom = customPalette,
-                                            onModeChange = ::updateThemeMode,
-                                            onAmoledBlackChange = ::updateAmoledBlack,
-                                            onPaletteChange = ::updatePalette,
-                                            onCustomApply = ::updateCustomPalette,
                                             onBack = { settingsPage = SettingsPage.DIRECTORY },
                                         )
                                         SettingsPage.ABOUT -> AboutAppScreen(
@@ -399,6 +431,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
                 }
 
                 if (showOnboarding && !isInMatch && activeCardGame == null) {

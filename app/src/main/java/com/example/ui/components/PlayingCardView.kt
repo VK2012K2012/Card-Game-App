@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -194,36 +195,45 @@ fun CardFaceGraphic(card: Card) {
         MaterialTheme.colorScheme.onSurface
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .padding(5.dp),
+            .padding(4.dp),
     ) {
+        val compact = maxWidth < 46.dp
+        val rankSp = (maxWidth.value * 0.21f).coerceIn(10f, 15f).sp
+        val miniSuitSp = (maxWidth.value * 0.16f).coerceIn(8f, 12f).sp
+        val centerSuitSp = (maxWidth.value * 0.34f).coerceIn(15f, 26f).sp
+        val badgeSize = if (compact) 11.dp else 15.dp
+        val starSize = if (compact) 7.dp else 9.dp
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.align(Alignment.TopStart),
         ) {
             Text(
                 text = card.rank.label,
-                fontSize = 14.sp,
+                fontSize = rankSp,
                 fontWeight = FontWeight.ExtraBold,
                 color = suitColor,
-                lineHeight = 14.sp,
+                lineHeight = rankSp,
             )
-            Text(
-                text = card.suit.symbol,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = suitColor,
-                lineHeight = 12.sp,
-            )
+            if (!compact) {
+                Text(
+                    text = card.suit.symbol,
+                    fontSize = miniSuitSp,
+                    fontWeight = FontWeight.Bold,
+                    color = suitColor,
+                    lineHeight = miniSuitSp,
+                )
+            }
         }
 
         if (card.isTrump) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(16.dp)
+                    .size(badgeSize)
                     .clip(CircleShape)
                     .background(TrumpGold),
                 contentAlignment = Alignment.Center,
@@ -232,42 +242,39 @@ fun CardFaceGraphic(card: Card) {
                     imageVector = Icons.Default.Star,
                     contentDescription = "Trump",
                     tint = Color(0xFF3A2E00),
-                    modifier = Modifier.size(10.dp),
+                    modifier = Modifier.size(starSize),
                 )
             }
         }
 
-        Column(
+        Text(
+            text = card.suit.symbol,
+            fontSize = centerSuitSp,
+            color = suitColor,
+            textAlign = TextAlign.Center,
+            lineHeight = centerSuitSp,
             modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = card.suit.symbol,
-                fontSize = 24.sp,
-                color = suitColor,
-                textAlign = TextAlign.Center,
-                lineHeight = 24.sp,
-            )
-        }
+        )
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.align(Alignment.BottomEnd),
         ) {
-            Text(
-                text = card.suit.symbol,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = suitColor,
-                lineHeight = 12.sp,
-            )
+            if (!compact) {
+                Text(
+                    text = card.suit.symbol,
+                    fontSize = miniSuitSp,
+                    fontWeight = FontWeight.Bold,
+                    color = suitColor,
+                    lineHeight = miniSuitSp,
+                )
+            }
             Text(
                 text = card.rank.label,
-                fontSize = 14.sp,
+                fontSize = rankSp,
                 fontWeight = FontWeight.ExtraBold,
                 color = suitColor,
-                lineHeight = 14.sp,
+                lineHeight = rankSp,
             )
         }
     }
