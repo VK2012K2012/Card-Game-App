@@ -17,7 +17,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack Card-Game-App-v1.2.0.zip as v1.1.0
+      - name: Unpack Card-Game-App-v1.2.0.zip as v1.1.0 and patch compile fixes
         run: |
           set -euo pipefail
           test -f Card-Game-App-v1.2.0.zip
@@ -28,6 +28,94 @@ jobs:
           rm -f Card-Game-App-v1.2.0.zip *.apk *.zip
           sed -i 's/versionName = "1.2.0"/versionName = "1.1.0"/' app/build.gradle.kts
           chmod +x gradlew
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          p = Path("app/src/main/java/com/example/MainActivity.kt")
+          t = p.read_text(encoding="utf-8")
+          t = t.replace(
+              "            fun updatePalette(option: PaletteOption) {",
+              "            fun updateMonochrome(enabled: Boolean) {\n                monochrome = enabled\n                ThemePreferences.writeMonochrome(appearancePreferences, enabled)\n            }\n\n            fun updatePalette(option: PaletteOption) {",
+              1,
+          )
+          p.write_text(t, encoding="utf-8")
+
+          p = Path("app/src/main/java/com/example/ui/screens/HomeHubScreen.kt")
+          t = p.read_text(encoding="utf-8")
+          t = t.replace(
+              '                                        GameMode.PODKIDNOY -> "Standard"',
+              '                                        GameMode.PODKIDNOY -> "Standard"\n                                        GameMode.NO_TRUMP -> "No Trump"',
+              1,
+          )
+          p.write_text(t, encoding="utf-8")
+
+          p = Path("app/src/main/java/com/example/ui/screens/SettingsCustomizerScreen.kt")
+          t = p.read_text(encoding="utf-8")
+          t = t.replace("ToggleButtonDefaults.toggleButtonColors(", "ToggleButtonDefaults.colors(")
+          p.write_text(t, encoding="utf-8")
+
+          p = Path("app/src/main/java/com/example/ui/screens/CardGameOnboardingDialog.kt")
+          t = p.read_text(encoding="utf-8")
+          t = t.replace(
+              "import androidx.compose.foundation.shape.MorphPolygonShape\nimport androidx.compose.foundation.shape.PolygonShape",
+              "import androidx.compose.foundation.shape.GenericShape\nimport kotlin.math.PI\nimport kotlin.math.cos\nimport kotlin.math.sin",
+              1,
+          )
+          old_badge = """    val badgeShape = MorphPolygonShape(
+              start = PolygonShape(vertices = 6, rounding = 0.30f),
+              end = PolygonShape(vertices = 10, rounding = 0.42f),
+              progress = morphProgress,
+          )"""
+          new_badge = """    val badgeShape = remember(morphProgress) {
+              GenericShape { size, _ ->
+                  val cx = size.width / 2f
+                  val cy = size.height / 2f
+                  val baseR = minOf(cx, cy) * 0.88f
+                  val amp = minOf(cx, cy) * (0.09f + 0.05f * morphProgress)
+                  val steps = 96
+                  for (i in 0..steps) {
+                      val theta = (i.toFloat() / steps) * (2.0 * PI)
+                      val r = baseR + amp * cos(8 * theta).toFloat()
+                      val x = cx + r * cos(theta).toFloat()
+                      val y = cy + r * sin(theta).toFloat()
+                      if (i == 0) moveTo(x, y) else lineTo(x, y)
+                  }
+                  close()
+              }
+          }"""
+          t = t.replace(old_badge, new_badge, 1)
+          p.write_text(t, encoding="utf-8")
+
+          p = Path("app/src/main/java/com/example/ui/screens/DurakGameScreen.kt")
+          t = p.read_text(encoding="utf-8")
+          t = t.replace(
+              "import androidx.compose.foundation.shape.PolygonShape",
+              "import androidx.compose.foundation.shape.GenericShape\nimport kotlin.math.PI\nimport kotlin.math.cos\nimport kotlin.math.sin",
+              1,
+          )
+          t = t.replace(
+              "shape = remember { PolygonShape(vertices = 8, rounding = 0.35f) },",
+              """shape = remember {
+                              GenericShape { size, _ ->
+                                  val cx = size.width / 2f
+                                  val cy = size.height / 2f
+                                  val baseR = minOf(cx, cy) * 0.90f
+                                  val amp = minOf(cx, cy) * 0.09f
+                                  val steps = 72
+                                  for (i in 0..steps) {
+                                      val theta = (i.toFloat() / steps) * (2.0 * PI)
+                                      val r = baseR + amp * cos(8 * theta).toFloat()
+                                      val x = cx + r * cos(theta).toFloat()
+                                      val y = cy + r * sin(theta).toFloat()
+                                      if (i == 0) moveTo(x, y) else lineTo(x, y)
+                                  }
+                                  close()
+                              }
+                          },""",
+              1,
+          )
+          p.write_text(t, encoding="utf-8")
+          PYEOF
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -61,8 +149,8 @@ jobs:
           name: Card Game Hub v1.1.0
           body: |
             Card Game Hub v1.1.0
-            - Material 3 Expressive redesign for the onboarding title screen (fanned 3-card hero, ambient radial glow, MorphPolygonShape floating seal, pill step indicator, feature pills)
-            - Compose 1.13 upgrades: FlexBox replacing FlowRow, PolygonShape trump badge, computedStateOf, LazyLayoutCacheWindow, LinearWavyProgressIndicator, SegmentedListItem match history
+            - Material 3 Expressive redesign for the onboarding title screen (fanned 3-card hero, ambient radial glow, morphing scalloped seal, pill step indicator, feature pills)
+            - Compose 1.13 upgrades: FlexBox replacing FlowRow, scalloped trump badge, computedStateOf, LazyLayoutCacheWindow, LinearWavyProgressIndicator, SegmentedListItem match history
             - Legal-card highlighting/dimming and haptic feedback in Durak
             - Ukrainian strings resource (values-uk/strings.xml) and unit tests for Hearts, Spades, No-Trump, and Classic modes
           files: Card-Game-Hub-v1.1.0.apk
