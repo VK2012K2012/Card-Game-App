@@ -134,6 +134,12 @@ jobs:
               "onSurfaceVariant = Color(0xFFD0D0D0),\n            outline = Color(0xFF9A9A9A),\n            outlineVariant = Color(0xFF4E4E4E),",
               "monochromeScheme dark contrast",
           )
+          s2 = replace_once(
+              s2,
+              "if (contrastRatio(Color.White, background) >= contrastRatio(Color(0xFF111216), background)) {\n        Color.White\n    } else {\n        Color(0xFF111216)\n    }",
+              "if (contrastRatio(Color.White, background) >= contrastRatio(Color.Black, background)) {\n        Color.White\n    } else {\n        Color.Black\n    }",
+              "bestOnColor Color.Black",
+          )
           p2.write_text(s2, encoding="utf-8")
 
           # 3. Theme.kt
