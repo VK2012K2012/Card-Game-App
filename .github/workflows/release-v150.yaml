@@ -33,6 +33,57 @@ jobs:
           rm -f "Card-Game-App-v1.5.0.zip" *.apk *.zip
           chmod +x gradlew
 
+      - name: Patch compile fixes for v1.5.0
+        run: |
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          # 1. MainActivity.kt: move stray '}' from buildThemeSummary to close onCreate before private companion object
+          p = Path("app/src/main/java/com/example/MainActivity.kt")
+          s = p.read_text()
+          old_c = "                }\n            }\n        }\n    }\n\n    private companion object {"
+          new_c = "                }\n            }\n        }\n    }\n    }\n\n    private companion object {"
+          if old_c in s:
+              s = s.replace(old_c, new_c, 1)
+          old_b = '    return "$modeLabel · $colorLabel"\n            }\n\n}'
+          new_b = '    return "$modeLabel · $colorLabel"\n}'
+          if old_b in s:
+              s = s.replace(old_b, new_b, 1)
+          p.write_text(s)
+
+          # 2. CardGameSessionScreen.kt: ExpressiveCorners.Large -> MaterialTheme.shapes.medium
+          p2 = Path("app/src/main/java/com/example/ui/screens/CardGameSessionScreen.kt")
+          s2 = p2.read_text().replace("ExpressiveCorners.Large", "MaterialTheme.shapes.medium")
+          p2.write_text(s2)
+
+          # 3. SettingsCustomizerScreen.kt: add ButtonDefaults & LaunchedEffect imports and fix M3 1.5.0 SliderState signature
+          p3 = Path("app/src/main/java/com/example/ui/screens/SettingsCustomizerScreen.kt")
+          s3 = p3.read_text()
+          if "import androidx.compose.material3.ButtonDefaults" not in s3:
+              s3 = s3.replace(
+                  "import androidx.compose.material3.ToggleButtonDefaults",
+                  "import androidx.compose.material3.ButtonDefaults\nimport androidx.compose.material3.ToggleButtonDefaults\nimport androidx.compose.runtime.LaunchedEffect",
+                  1,
+              )
+          s3 = s3.replace(
+              "SliderState(value = fraction.coerceIn(0f, 1f), valueRange = 0f..1f)",
+              "SliderState(value = fraction.coerceIn(0f, 1f))",
+          )
+          old_s = """        LaunchedEffect(sliderState.value) {
+                      onFractionChange(sliderState.value.coerceIn(0f, 1f))
+                  }
+                  val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                  Slider(
+                      state = sliderState,"""
+          new_s = """        val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                  Slider(
+                      state = sliderState,
+                      onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },"""
+          if old_s in s3:
+              s3 = s3.replace(old_s, new_s, 1)
+          p3.write_text(s3)
+          PYEOF
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
