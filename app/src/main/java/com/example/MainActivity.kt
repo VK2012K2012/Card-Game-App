@@ -46,6 +46,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.outlined.EmojiEvents
+import com.example.ui.screens.LeaderboardScreen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.outlined.BarChart
@@ -65,6 +68,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -124,6 +128,7 @@ import com.example.ui.viewmodel.GameViewModel
 
 enum class RootDestination(val label: String) {
     PLAY("Play"),
+    LEADERBOARD("Ranks"),
     STATS("Stats"),
     SETTINGS("Settings")
 }
@@ -417,6 +422,7 @@ class MainActivity : ComponentActivity() {
                                             activeCardGamePlayerCount = count
                                         },
                                     )
+                                    RootDestination.LEADERBOARD -> LeaderboardScreen(stats, history)
                                     RootDestination.STATS -> StatisticsScreen(stats, history)
                                     RootDestination.SETTINGS -> when (currentSettingsPage) {
                                         SettingsPage.DIRECTORY -> SettingsCustomizerScreen(
@@ -701,6 +707,14 @@ private fun ShortExpressiveNavigationBar(
             )
             ShortNavigationBarItem(
                 selected = selected,
+                colors = ShortNavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
+                    selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onSurface,
+                    selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
                 onClick = {
                     com.example.ui.components.HapticsUtil.click(hapticContext)
                     onDestinationChange(item)
@@ -708,6 +722,7 @@ private fun ShortExpressiveNavigationBar(
                 icon = {
                     val localizedLabel = when (item) {
                         RootDestination.PLAY -> LocalAppStrings.current.navPlay
+                        RootDestination.LEADERBOARD -> LocalAppStrings.current.navLeaderboard
                         RootDestination.STATS -> LocalAppStrings.current.navStats
                         RootDestination.SETTINGS -> LocalAppStrings.current.navSettings
                     }
@@ -723,6 +738,7 @@ private fun ShortExpressiveNavigationBar(
                 label = if (isCompact) null else ({
                     val localizedLabel = when (item) {
                         RootDestination.PLAY -> LocalAppStrings.current.navPlay
+                        RootDestination.LEADERBOARD -> LocalAppStrings.current.navLeaderboard
                         RootDestination.STATS -> LocalAppStrings.current.navStats
                         RootDestination.SETTINGS -> LocalAppStrings.current.navSettings
                     }
@@ -735,6 +751,7 @@ private fun ShortExpressiveNavigationBar(
 
 private fun iconFor(item: RootDestination, selected: Boolean): ImageVector = when (item) {
     RootDestination.PLAY -> if (selected) Icons.Filled.Style else Icons.Outlined.Style
+    RootDestination.LEADERBOARD -> if (selected) Icons.Filled.EmojiEvents else Icons.Outlined.EmojiEvents
     RootDestination.STATS -> if (selected) Icons.Filled.BarChart else Icons.Outlined.BarChart
     RootDestination.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
 }

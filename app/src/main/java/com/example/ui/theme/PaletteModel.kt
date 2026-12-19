@@ -36,14 +36,14 @@ data class PaletteOption(
 )
 
 private val curatedPaletteOptions = listOf(
-    materialPalette("pixel-blue", "Blue", 0xFF1A73E8, 0xFF545F71, 0xFF006874),
-    materialPalette("lavender", "Lavender", 0xFF7C52D6, 0xFF625B71, 0xFF7D5260),
-    materialPalette("sage-green", "Sage", 0xFF1B8A3C, 0xFF4F6352, 0xFF3A6470),
-    materialPalette("ocean-teal", "Teal", 0xFF008989, 0xFF4A6363, 0xFF4B607C),
-    materialPalette("terracotta", "Terracotta", 0xFFC84B28, 0xFF77574D, 0xFF6B5D2F),
-    materialPalette("sunset-gold", "Amber", 0xFFB87900, 0xFF6D5C3F, 0xFF4C6545),
-    materialPalette("berry-rose", "Rose", 0xFFC2386E, 0xFF74565F, 0xFF7C5635),
-    materialPalette("obsidian", "Obsidian", 0xFF5C6B7A, 0xFF4B5563, 0xFF6B7280),
+    materialPalette("pixel-blue", "Blue", 0xFF0B57D0, 0xFF545F71, 0xFF006874),
+    materialPalette("lavender", "Lavender", 0xFF6750A4, 0xFF625B71, 0xFF7D5260),
+    materialPalette("sage-green", "Sage", 0xFF146C2E, 0xFF4F6352, 0xFF3A6470),
+    materialPalette("ocean-teal", "Teal", 0xFF006A6A, 0xFF4A6363, 0xFF4B607C),
+    materialPalette("terracotta", "Terracotta", 0xFF9C4122, 0xFF77574D, 0xFF6B5D2F),
+    materialPalette("sunset-gold", "Amber", 0xFF7D5800, 0xFF6D5C3F, 0xFF4C6545),
+    materialPalette("berry-rose", "Rose", 0xFF984061, 0xFF74565F, 0xFF7C5635),
+    materialPalette("slate-graphite", "Graphite", 0xFF475D6E, 0xFF55606A, 0xFF62597C),
 )
 
 private fun materialPalette(
@@ -137,12 +137,12 @@ private fun schemeFromSeeds(
     tertiarySeed: Color,
     dark: Boolean,
 ): ColorScheme {
-    val primary = if (dark) tintSurface(primarySeed, Color(0xFFFFFFFF), 0.44f) else primarySeed
-    val secondary = if (dark) tintSurface(secondarySeed, Color(0xFFFFFFFF), 0.42f) else secondarySeed
-    val tertiary = if (dark) tintSurface(tertiarySeed, Color(0xFFFFFFFF), 0.46f) else tertiarySeed
-    val primaryContainer = if (dark) tintSurface(Color(0xFF16181F), primarySeed, 0.42f) else tintSurface(Color(0xFFFFFFFF), primarySeed, 0.16f)
-    val secondaryContainer = if (dark) tintSurface(Color(0xFF16181F), secondarySeed, 0.36f) else tintSurface(Color(0xFFFFFFFF), secondarySeed, 0.14f)
-    val tertiaryContainer = if (dark) tintSurface(Color(0xFF16181F), tertiarySeed, 0.38f) else tintSurface(Color(0xFFFFFFFF), tertiarySeed, 0.16f)
+    val primary = if (dark) tintSurface(primarySeed, Color(0xFFFFFFFF), 0.56f) else primarySeed
+    val secondary = if (dark) tintSurface(secondarySeed, Color(0xFFFFFFFF), 0.52f) else secondarySeed
+    val tertiary = if (dark) tintSurface(tertiarySeed, Color(0xFFFFFFFF), 0.58f) else tertiarySeed
+    val primaryContainer = if (dark) tintSurface(Color(0xFF14161B), primarySeed, 0.36f) else tintSurface(Color(0xFFFFFFFF), primarySeed, 0.16f)
+    val secondaryContainer = if (dark) tintSurface(Color(0xFF14161B), secondarySeed, 0.30f) else tintSurface(Color(0xFFFFFFFF), secondarySeed, 0.14f)
+    val tertiaryContainer = if (dark) tintSurface(Color(0xFF14161B), tertiarySeed, 0.32f) else tintSurface(Color(0xFFFFFFFF), tertiarySeed, 0.16f)
     val darkBackground = tintSurface(Color(0xFF111216), primarySeed, 0.05f)
     val darkSurface = tintSurface(Color(0xFF15161B), primarySeed, 0.06f)
     val darkSurfaceLow = tintSurface(Color(0xFF1B1C22), primarySeed, 0.07f)
@@ -169,9 +169,9 @@ private fun schemeFromSeeds(
             surface = darkSurface,
             onSurface = Color(0xFFE6E5DC),
             surfaceVariant = darkSurfaceHigh,
-            onSurfaceVariant = Color(0xFFD6DBE3),
+            onSurfaceVariant = Color(0xFFC9CEC6),
             outline = Color(0xFFB2B9B0),
-            outlineVariant = tintSurface(Color(0xFF474B5A), primarySeed, 0.12f),
+            outlineVariant = darkSurfaceHigh,
             surfaceDim = darkBackground,
             surfaceBright = darkSurfaceHighest,
             surfaceContainerLowest = Color(0xFF0B0A0D),
@@ -314,9 +314,9 @@ fun monochromeScheme(dark: Boolean, amoledBlack: Boolean = false): ColorScheme =
             surface = surf,
             onSurface = Color(0xFFECECEC),
             surfaceVariant = Color(0xFF2F2F2F),
-            onSurfaceVariant = Color(0xFFD0D0D0),
-            outline = Color(0xFF9A9A9A),
-            outlineVariant = Color(0xFF4E4E4E),
+            onSurfaceVariant = Color(0xFFBDBDBD),
+            outline = Color(0xFF8C8C8C),
+            outlineVariant = Color(0xFF3A3A3A),
             surfaceDim = bg,
             surfaceBright = Color(0xFF383838),
             surfaceContainerLowest = if (amoledBlack) Color.Black else Color(0xFF0C0C0C),

@@ -3,6 +3,10 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -421,8 +425,8 @@ fun SettingsCustomizerScreen(
                         leadingContent = {
                             AdaptiveIconBadge(
                                 icon = Icons.Default.VolumeUp,
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         },
                         supportingContent = { Text(strings.soundEffectsSubtitle) },
@@ -450,8 +454,8 @@ fun SettingsCustomizerScreen(
                     leadingContent = {
                         AdaptiveIconBadge(
                             icon = Icons.Default.Language,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     },
                     supportingContent = { Text(activeLanguageLabel) },
@@ -530,8 +534,8 @@ fun SettingsCustomizerScreen(
                         leadingContent = {
                             AdaptiveIconBadge(
                                 icon = Icons.Default.SaveAlt,
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         },
                         supportingContent = { Text(strings.exportBackupSubtitle) },
@@ -551,8 +555,8 @@ fun SettingsCustomizerScreen(
                         leadingContent = {
                             AdaptiveIconBadge(
                                 icon = Icons.Default.Restore,
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         },
                         supportingContent = { Text(strings.restoreBackupSubtitle) },
@@ -600,8 +604,8 @@ fun SettingsCustomizerScreen(
                     leadingContent = {
                         AdaptiveIconBadge(
                             icon = Icons.Default.Info,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     },
                     supportingContent = { Text(String.format(strings.aboutSubtitleFmt, BuildConfig.VERSION_NAME)) },
@@ -736,8 +740,8 @@ fun DesignCustomizationScreen(
                         leadingContent = {
                             AdaptiveIconBadge(
                                 icon = Icons.Default.DarkMode,
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         },
                         supportingContent = { Text(LocalAppStrings.current.amoledSubtitle) },
@@ -752,26 +756,32 @@ fun DesignCustomizationScreen(
 
         // 2. COLOR PALETTE (Pixel-style 3-tone circular swatches, always editable independently of theme mode)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SectionLabel(LocalAppStrings.current.colorsLabel)
-                TextButton(
-                    onClick = { HapticsUtil.click(dcsHaptics); onMonochromeChange(!monochrome) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    modifier = Modifier.height(28.dp),
-                ) {
-                    Text(
-                        text = if (monochrome) "${dStrings.defaultColorsChip} ✓" else dStrings.defaultColorsChip,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (monochrome) FontWeight.Bold else FontWeight.Medium,
-                        color = if (monochrome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            SectionLabel(LocalAppStrings.current.colorsLabel)
             Spacer(Modifier.height(8.dp))
+            SegmentedListItem(
+                onClick = { HapticsUtil.click(dcsHaptics); onMonochromeChange(!monochrome) },
+                shapes = if (monochrome) ListItemDefaults.segmentedShapes(index = 0, count = 1)
+                    else ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                colors = itemColors,
+                leadingContent = {
+                    AdaptiveIconBadge(
+                        icon = Icons.Default.Palette,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                },
+                supportingContent = { Text(LocalAppStrings.current.useDefaultColorsSubtitle) },
+                trailingContent = {
+                    Switch(checked = monochrome, onCheckedChange = null)
+                },
+                content = { Text(LocalAppStrings.current.useDefaultColors, fontWeight = FontWeight.Medium) },
+            )
+            Spacer(Modifier.height(if (monochrome) 0.dp else ListItemDefaults.SegmentedGap))
+            AnimatedVisibility(
+                visible = !monochrome,
+                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            ) {
             AnimatedContent(
                 targetState = showCustomEditor,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -828,7 +838,7 @@ fun DesignCustomizationScreen(
                         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -902,32 +912,8 @@ fun DesignCustomizationScreen(
                             }
                         }
 
-                        SegmentedListItem(
-                            onClick = { HapticsUtil.click(dcsHaptics); showCustomEditor = true },
-                            shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                            colors = itemColors,
-                            leadingContent = {
-                                AdaptiveIconBadge(
-                                    icon = Icons.Default.Tune,
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    if (currentCustom != null) dStrings.customColorsActive
-                                    else dStrings.customColorsHint
-                                )
-                            },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            content = { Text(dStrings.customColorsTitle, fontWeight = FontWeight.Medium) },
-                        )
+                    }
+                
                     }
                 }
             }
@@ -948,13 +934,14 @@ fun DesignCustomizationScreen(
                     leadingContent = {
                         AdaptiveIconBadge(
                             icon = Icons.Default.FontDownload,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     },
                     supportingContent = { Text(dStrings.defaultFontSubtitle) },
                     trailingContent = {
-                        Switch(checked = useGoogleSansFlex, onCheckedChange = null)
+                        val useDefaultFont = !useGoogleSansFlex
+                        Switch(checked = useDefaultFont, onCheckedChange = null)
                     },
                     content = { Text(dStrings.defaultFontTitle, fontWeight = FontWeight.Medium) },
                 )
@@ -966,8 +953,8 @@ fun DesignCustomizationScreen(
                     leadingContent = {
                         AdaptiveIconBadge(
                             icon = Icons.Default.ViewAgenda,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     },
                     supportingContent = { Text(dStrings.compactBarSubtitle) },
@@ -1271,8 +1258,8 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     leadingContent = {
                         AdaptiveIconBadge(
                             icon = Icons.Default.Code,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     },
                     supportingContent = { Text(aStrings.githubRepoSubtitle) },
@@ -1402,7 +1389,7 @@ private fun PixelPaletteSwatchTile(
             .background(tileBg)
             .then(
                 if (selected) {
-                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f), RoundedCornerShape(cornerRadius))
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(cornerRadius))
                 } else {
                     Modifier
                 }
@@ -1693,7 +1680,6 @@ private fun ColorGradientSlider(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         val sliderState = remember { androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f)) }
         LaunchedEffect(fraction) {
             val clamped = fraction.coerceIn(0f, 1f)
@@ -1701,28 +1687,16 @@ private fun ColorGradientSlider(
                 sliderState.value = clamped
             }
         }
+        val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         Slider(
             state = sliderState,
             onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },
             modifier = Modifier.fillMaxWidth(),
             colors = SliderDefaults.colors(
-                thumbColor = Color.White,
+                thumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 activeTrackColor = Color.Transparent,
                 inactiveTrackColor = Color.Transparent,
             ),
-            thumb = {
-                Box(
-                    modifier = Modifier
-                        .size(width = 8.dp, height = 28.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .border(
-                            width = 1.75.dp,
-                            color = Color(0xFF1F2328).copy(alpha = 0.82f),
-                            shape = CircleShape,
-                        ),
-                )
-            },
             track = {
                 Box(
                     modifier = Modifier
@@ -1752,7 +1726,7 @@ private fun AddPalettePlusTile(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.72f),
         ),
         modifier = modifier,
     ) {
@@ -1788,7 +1762,7 @@ private fun AddPalettePlusTile(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SavedCustomPaletteTile(
     entry: SavedCustomPalette,
@@ -1798,20 +1772,38 @@ private fun SavedCustomPaletteTile(
     modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPressed) 8.dp else 18.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "savedPaletteCorner",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "savedPaletteScale",
+    )
     val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
         else MaterialTheme.colorScheme.surfaceContainerHigh
     val borderColor = if (selected) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
 
     Box(modifier = modifier) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(cornerRadius),
             color = bgColor,
             border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .clip(RoundedCornerShape(cornerRadius))
                 .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
                     onClick = onClick,
                     onLongClick = { menuExpanded = true },
                 ),

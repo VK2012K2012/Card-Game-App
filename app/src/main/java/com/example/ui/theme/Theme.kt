@@ -48,14 +48,14 @@ fun CardGameTheme(
     ) {
         when {
             monochrome -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      if (effectiveDark) {
-          dynamicDarkColorScheme(context).withManualDarkBackground(amoledBlack)
-      } else {
-          dynamicLightColorScheme(context).withManualLightBackground()
-      }
-  } else {
-      monochromeScheme(effectiveDark, amoledBlack)
-  }
+                if (effectiveDark) {
+                    dynamicDarkColorScheme(context).withManualDarkBackground(amoledBlack)
+                } else {
+                    dynamicLightColorScheme(context).withManualLightBackground()
+                }
+            } else {
+                monochromeScheme(effectiveDark, amoledBlack)
+            }
             customPalette != null -> if (effectiveDark) {
                 darkSchemeForCustom(customPalette).withManualDarkBackground(amoledBlack)
             } else {
