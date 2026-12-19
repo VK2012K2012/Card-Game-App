@@ -22,6 +22,26 @@ jobs:
         run: |
           set -euo pipefail
           unzip -o Card-Game-App-v1.5.2-patch.zip -d .
+          python3 - <<'PYEOF'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/example/ui/screens/SettingsCustomizerScreen.kt")
+          s = p.read_text(encoding="utf-8")
+          old = """        Slider(
+            value = fraction.coerceIn(0f, 1f),
+            onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },"""
+          new = """        val sliderState = remember { androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f)) }
+        LaunchedEffect(fraction) {
+            val clamped = fraction.coerceIn(0f, 1f)
+            if (kotlin.math.abs(sliderState.value - clamped) > 0.002f) {
+                sliderState.value = clamped
+            }
+        }
+        Slider(
+            state = sliderState,
+            onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },"""
+          assert old in s, "Slider anchor missing"
+          p.write_text(s.replace(old, new, 1), encoding="utf-8")
+          PYEOF
           grep -n 'versionName' app/build.gradle.kts
           grep -n 'versionCode' app/build.gradle.kts
           grep -q 'versionName = "1.5.2"' app/build.gradle.kts
