@@ -100,6 +100,40 @@ jobs:
               'engine.startNewGame(listOf("You", "Bot 1", "Bot 2"), true, listOf(BotDifficulty.MEDIUM, BotDifficulty.MEDIUM), 36, GameMode.CLASSIC)',
           )
           p4.write_text(s4)
+          # 5. Fix all 6 UnrememberedMutableState lint errors (replace unremembered computedStateOf with plain vals)
+          p5 = Path("app/src/main/java/com/example/ui/screens/DurakGameScreen.kt")
+          s5 = p5.read_text()
+          s5 = s5.replace("import androidx.compose.runtime.computedStateOf\n", "")
+          s5 = s5.replace(
+              "    val firstUnmatched by computedStateOf { gameState.tablePairs.indexOfFirst { !it.isDefended } }\n",
+              "    val firstUnmatched = gameState.tablePairs.indexOfFirst { !it.isDefended }\n",
+          )
+          s5 = s5.replace(
+              "    val cardCanDefend by computedStateOf {\n        selectedCard != null &&\n            firstUnmatched >= 0 &&\n            selectedCard.beats(gameState.tablePairs[firstUnmatched].attackCard, gameState.trumpSuit, gameState.gameMode == GameMode.NO_TRUMP)\n    }\n",
+              "    val cardCanDefend = selectedCard != null &&\n        firstUnmatched >= 0 &&\n        selectedCard.beats(gameState.tablePairs[firstUnmatched].attackCard, gameState.trumpSuit, gameState.gameMode == GameMode.NO_TRUMP)\n",
+          )
+          s5 = s5.replace(
+              "    val cardCanTransfer by computedStateOf { canTransferWithSelectedCard(gameState, selectedCard) }\n",
+              "    val cardCanTransfer = canTransferWithSelectedCard(gameState, selectedCard)\n",
+          )
+          s5 = s5.replace(
+              "    val cardCanAttack by computedStateOf { selectedCard != null && canAddToTable(selectedCard, gameState) }\n",
+              "    val cardCanAttack = selectedCard != null && canAddToTable(selectedCard, gameState)\n",
+          )
+          s5 = s5.replace(
+              "    val allAttackersPassed by computedStateOf {\n        gameState.players.indices\n            .filter { it != gameState.defenderIndex && !gameState.players[it].isOut }\n            .all { it in gameState.throwInPasses }\n    }\n",
+              "    val allAttackersPassed = gameState.players.indices\n        .filter { it != gameState.defenderIndex && !gameState.players[it].isOut }\n        .all { it in gameState.throwInPasses }\n",
+          )
+          p5.write_text(s5)
+
+          p6 = Path("app/src/main/java/com/example/ui/screens/StatisticsScreen.kt")
+          s6 = p6.read_text()
+          s6 = s6.replace("import androidx.compose.runtime.computedStateOf\n", "")
+          s6 = s6.replace(
+              "    val winRate by computedStateOf {\n        if (stats.totalGamesPlayed == 0) 0 else stats.totalWins * 100 / stats.totalGamesPlayed\n    }\n",
+              "    val winRate = if (stats.totalGamesPlayed == 0) 0 else stats.totalWins * 100 / stats.totalGamesPlayed\n",
+          )
+          p6.write_text(s6)
           PYEOF
 
       - name: Set up JDK 17
