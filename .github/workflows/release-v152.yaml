@@ -58,42 +58,4 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew testDebugUnitTest lintDebug assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Card-Game-Hub-v1.5.2.apk
-          ls -lh Card-Game-Hub-v1.5.2.apk
-          sha256sum Card-Game-Hub-v1.5.2.apk
-
-      - name: Commit updated v1.5.2 source and clean up
-        run: |
-          rm -f /tmp/release.jks
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -f .github/workflows/release-v152.yaml Card-Game-App-v1.5.2-patch.zip "Card-Game-App-v1.5.2-patch (1).zip" release-v152.yaml.txt "release-v152.yaml (1).txt"
-          git add -A
-          git reset -- Card-Game-Hub-v1.5.2.apk
-          git commit -m "Release Card Game Hub v1.5.2 (clean rebuild)" || echo "No changes to commit"
-          git push origin main
-
-      - name: Replace old v1.5.2 tag if present
-        run: |
-          git push origin :refs/tags/v1.5.2 || true
-          git tag -fa v1.5.2 -m "Card Game Hub v1.5.2"
-          git push origin v1.5.2 --force
-
-      - name: Publish GitHub Release v1.5.2
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.5.2
-          name: Card Game Hub v1.5.2
-          body: |
-            Card Game Hub v1.5.2 (clean rebuild)
-            - Restored native Default colors SegmentedListItem + Switch with AnimatedVisibility and smooth pill corners
-            - Removed duplicate Custom colors row below the palette grid
-            - Restored SavedCustomPaletteTile press/long-press morph animation (turns square before Delete menu)
-            - Fixed inverted Use default font switch
-            - Restored native Material 3 Slider thumb with neutral grey thumbColor and zero drag reset
-            - Harmonized all non-destructive AdaptiveIconBadge colors to primaryContainer/onPrimaryContainer
-            - Sharpened outlines on custom palette tiles and Add tile for dark & AMOLED themes
-            - Added Leaderboard bottom navigation tab (LeaderboardScreen) with win rate, wins, best streak & per-game ranking
-            - Added P2pSessionManager foundation for peer-to-peer multiplayer rooms and packet sync
-            - Kept clean Durak header, edge-to-edge hand scrolling, centered Home pills, expressive Leave Match dialog, grouped Language picker, clean About update card, and full 7-language localization
-          files: Card-Game-Hub-v1.5.2.apk
+          cp app/
