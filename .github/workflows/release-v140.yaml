@@ -124,19 +124,13 @@ jobs:
                       },
                   )"""
           new_s = """        // Native Material 3 Expressive Slider with the gradient integrated directly onto the track
-                  val sliderState = remember(thumbColor) { androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f), valueRange = 0f..1f) }
-                  LaunchedEffect(fraction) {
-                      val clamped = fraction.coerceIn(0f, 1f)
-                      if (kotlin.math.abs(sliderState.value - clamped) > 0.002f) {
-                          sliderState.value = clamped
-                      }
-                  }
-                  LaunchedEffect(sliderState.value) {
-                      onFractionChange(sliderState.value.coerceIn(0f, 1f))
+                  val sliderState = remember(thumbColor) {
+                      androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f))
                   }
                   val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                   Slider(
                       state = sliderState,
+                      onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },
                       modifier = Modifier.fillMaxWidth(),
                       colors = SliderDefaults.colors(
                           thumbColor = thumbColor,
