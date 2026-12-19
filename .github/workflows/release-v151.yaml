@@ -83,49 +83,49 @@ jobs:
           s2 = replace_once(
               s2,
               'materialPalette("slate-graphite", "Graphite", 0xFF475D6E, 0xFF55606A, 0xFF62597C),',
-              'materialPalette("obsidian", "Obsidian", 0xFF525A66, 0xFF424852, 0xFF625C78),',
+              'materialPalette("obsidian", "Obsidian", 0xFF5C6B7A, 0xFF4B5563, 0xFF6B7280),',
               "obsidian palette",
           )
           s2 = replace_once(
               s2,
               "val primary = if (dark) tintSurface(primarySeed, Color(0xFFFFFFFF), 0.56f) else primarySeed",
-              "val primary = if (dark) tintSurface(primarySeed, Color(0xFFFFFFFF), 0.34f) else primarySeed",
+              "val primary = if (dark) tintSurface(primarySeed, Color(0xFFFFFFFF), 0.44f) else primarySeed",
               "dark primary tint",
           )
           s2 = replace_once(
               s2,
               "val secondary = if (dark) tintSurface(secondarySeed, Color(0xFFFFFFFF), 0.52f) else secondarySeed",
-              "val secondary = if (dark) tintSurface(secondarySeed, Color(0xFFFFFFFF), 0.30f) else secondarySeed",
+              "val secondary = if (dark) tintSurface(secondarySeed, Color(0xFFFFFFFF), 0.42f) else secondarySeed",
               "dark secondary tint",
           )
           s2 = replace_once(
               s2,
               "val tertiary = if (dark) tintSurface(tertiarySeed, Color(0xFFFFFFFF), 0.58f) else tertiarySeed",
-              "val tertiary = if (dark) tintSurface(tertiarySeed, Color(0xFFFFFFFF), 0.36f) else tertiarySeed",
+              "val tertiary = if (dark) tintSurface(tertiarySeed, Color(0xFFFFFFFF), 0.46f) else tertiarySeed",
               "dark tertiary tint",
           )
           s2 = replace_once(
               s2,
               "val primaryContainer = if (dark) tintSurface(Color(0xFF14161B), primarySeed, 0.36f) else tintSurface(Color(0xFFFFFFFF), primarySeed, 0.16f)",
-              "val primaryContainer = if (dark) tintSurface(Color(0xFF14161B), primarySeed, 0.54f) else tintSurface(Color(0xFFFFFFFF), primarySeed, 0.16f)",
+              "val primaryContainer = if (dark) tintSurface(Color(0xFF16181F), primarySeed, 0.42f) else tintSurface(Color(0xFFFFFFFF), primarySeed, 0.16f)",
               "dark primaryContainer",
           )
           s2 = replace_once(
               s2,
               "val secondaryContainer = if (dark) tintSurface(Color(0xFF14161B), secondarySeed, 0.30f) else tintSurface(Color(0xFFFFFFFF), secondarySeed, 0.14f)",
-              "val secondaryContainer = if (dark) tintSurface(Color(0xFF14161B), secondarySeed, 0.46f) else tintSurface(Color(0xFFFFFFFF), secondarySeed, 0.14f)",
+              "val secondaryContainer = if (dark) tintSurface(Color(0xFF16181F), secondarySeed, 0.36f) else tintSurface(Color(0xFFFFFFFF), secondarySeed, 0.14f)",
               "dark secondaryContainer",
           )
           s2 = replace_once(
               s2,
               "val tertiaryContainer = if (dark) tintSurface(Color(0xFF14161B), tertiarySeed, 0.32f) else tintSurface(Color(0xFFFFFFFF), tertiarySeed, 0.16f)",
-              "val tertiaryContainer = if (dark) tintSurface(Color(0xFF14161B), tertiarySeed, 0.48f) else tintSurface(Color(0xFFFFFFFF), tertiarySeed, 0.16f)",
+              "val tertiaryContainer = if (dark) tintSurface(Color(0xFF16181F), tertiarySeed, 0.38f) else tintSurface(Color(0xFFFFFFFF), tertiarySeed, 0.16f)",
               "dark tertiaryContainer",
           )
           s2 = replace_once(
               s2,
               "onSurfaceVariant = Color(0xFFC9CEC6),\n            outline = Color(0xFFB2B9B0),\n            outlineVariant = darkSurfaceHigh,",
-              "onSurfaceVariant = Color(0xFFD5D9D2),\n            outline = Color(0xFFB2B9B0),\n            outlineVariant = tintSurface(darkSurfaceHighest, primarySeed, 0.16f),",
+              "onSurfaceVariant = Color(0xFFD6DBE3),\n            outline = Color(0xFFB2B9B0),\n            outlineVariant = tintSurface(Color(0xFF474B5A), primarySeed, 0.12f),",
               "dark contrast outlineVariant/onSurfaceVariant",
           )
           s2 = replace_once(
