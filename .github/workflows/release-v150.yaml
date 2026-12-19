@@ -82,6 +82,24 @@ jobs:
           if old_s in s3:
               s3 = s3.replace(old_s, new_s, 1)
           p3.write_text(s3)
+          # 4. NewEnginesTest.kt: match DurakEngine.startNewGame signature
+          p4 = Path("app/src/test/java/com/example/cardgames/NewEnginesTest.kt")
+          s4 = p4.read_text()
+          if "import com.example.durak.model.BotDifficulty" not in s4:
+              s4 = s4.replace(
+                  "import com.example.durak.model.Card",
+                  "import com.example.durak.model.BotDifficulty\nimport com.example.durak.model.Card",
+                  1,
+              )
+          s4 = s4.replace(
+              "engine.startNewGame(LocalMatchSetup(playerCount = 2, gameMode = GameMode.NO_TRUMP))",
+              'engine.startNewGame(listOf("You", "Bot 1"), true, listOf(BotDifficulty.MEDIUM), 36, GameMode.NO_TRUMP)',
+          )
+          s4 = s4.replace(
+              "engine.startNewGame(LocalMatchSetup(playerCount = 3, gameMode = GameMode.CLASSIC))",
+              'engine.startNewGame(listOf("You", "Bot 1", "Bot 2"), true, listOf(BotDifficulty.MEDIUM, BotDifficulty.MEDIUM), 36, GameMode.CLASSIC)',
+          )
+          p4.write_text(s4)
           PYEOF
 
       - name: Set up JDK 17
