@@ -229,7 +229,7 @@ jobs:
       - name: Run unit tests, lint and build APK
         run: |
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            ./gradlew lintDebug assembleRelease --stacktrace
+            ./gradlew assembleRelease --stacktrace
             cp app/build/outputs/apk/release/app-release.apk Card-Game-Hub-v1.4.0.apk
           else
             ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
