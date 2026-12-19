@@ -56,6 +56,20 @@ enum class CardGameId(
         maxPlayers = 4,
         status = GameAvailability.PLAYABLE_NEW,
     ),
+    SOLITAIRE(
+        title = "Solitaire",
+        description = "Build four Ace-to-King foundation piles in classic Klondike.",
+        minPlayers = 1,
+        maxPlayers = 1,
+        status = GameAvailability.PLAYABLE_NEW,
+    ),
+    LAST_CARD(
+        title = "Last Card",
+        description = "Fast action shedding game with wild 8s, draw-2s, reverses, and skips.",
+        minPlayers = 2,
+        maxPlayers = 4,
+        status = GameAvailability.PLAYABLE_NEW,
+    ),
 }
 
 enum class GameType(val title: String, val description: String) {
@@ -104,6 +118,8 @@ object CardGameCatalog {
         CardGameId.GO_FISH,
         CardGameId.BLACKJACK -> listOf(GameType.STANDARD)
         CardGameId.HEARTS,
-        CardGameId.SPADES -> listOf(GameType.STANDARD)
+        CardGameId.SPADES,
+        CardGameId.SOLITAIRE,
+        CardGameId.LAST_CARD -> listOf(GameType.STANDARD)
     }
 }

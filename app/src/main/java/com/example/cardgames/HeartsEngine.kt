@@ -21,16 +21,22 @@ data class HeartsGameState(
     val leadSuit: Suit? = null,
     val currentTrick: List<HeartsTrickPlay> = emptyList(),
     val heartsBroken: Boolean = false,
+    val trickNumber: Int = 1,
     val message: String,
     val isGameOver: Boolean = false,
     val winnerName: String? = null,
+    val shotTheMoonPlayer: String? = null,
 )
 
 class HeartsEngine {
-    fun startGame(playerNames: List<String>): HeartsGameState {
+    fun startGame(playerNames: List<String>, seed: Long? = null): HeartsGameState {
         val count = playerNames.size.coerceIn(3, 4)
-        val deck = GameDeck.standard52().shuffled().toMutableList()
-        val cardsPerPlayer = if (count == 3) 17 else 13
+        val deck = GameDeck.standard52(seed).toMutableList()
+        if (count == 3) {
+            // Classic 3-player Hearts removes 2♦ so 2♣ is guaranteed to be dealt evenly (17 each)
+            deck.removeAll { it.suit == Suit.DIAMONDS && it.rank == Rank.TWO }
+        }
+        val cardsPerPlayer = deck.size / count
         val players = playerNames.take(count).map { name ->
             val hand = deck.take(cardsPerPlayer)
                 .sortedWith(compareBy<Card>({ it.suit.ordinal }, { it.rank.value }))
@@ -43,7 +49,8 @@ class HeartsEngine {
         return HeartsGameState(
             players = players,
             currentPlayerIndex = startIndex,
-            message = "${players[startIndex].name} leads the first trick. Avoid Hearts and Q♠!",
+            trickNumber = 1,
+            message = "${players[startIndex].name} leads with 2♣. Avoid Hearts and Q♠!",
         )
     }
 
@@ -51,9 +58,25 @@ class HeartsEngine {
         if (state.isGameOver) return false
         val hand = state.players[state.currentPlayerIndex].hand
         if (hand.none { it.id == card.id }) return false
+
+        // First card of the entire round must be 2♣ if the player holds it
+        if (state.trickNumber == 1 && state.currentTrick.isEmpty()) {
+            val hasTwoOfClubs = hand.any { it.suit == Suit.CLUBS && it.rank == Rank.TWO }
+            if (hasTwoOfClubs) {
+                return card.suit == Suit.CLUBS && card.rank == Rank.TWO
+            }
+        }
+
         val lead = state.leadSuit
         if (lead != null) {
-            return if (hand.any { it.suit == lead }) card.suit == lead else true
+            if (hand.any { it.suit == lead }) {
+                return card.suit == lead
+            }
+            // No point cards allowed on trick 1 unless hand contains only point cards
+            if (state.trickNumber == 1 && isPointCard(card) && hand.any { !isPointCard(it) }) {
+                return false
+            }
+            return true
         }
         if (!state.heartsBroken && card.suit == Suit.HEARTS && hand.any { it.suit != Suit.HEARTS }) {
             return false
@@ -95,21 +118,41 @@ class HeartsEngine {
         val winner = updatedPlayers[winnerPlay.playerIndex]
         updatedPlayers[winnerPlay.playerIndex] = winner.copy(score = winner.score + trickPoints)
         val gameOver = updatedPlayers.all { it.hand.isEmpty() }
-        val overallWinner = if (gameOver) updatedPlayers.minBy { it.score }.name else null
+
+        var moonShooter: String? = null
+        val finalPlayers = if (gameOver) {
+            val moonIndex = updatedPlayers.indexOfFirst { it.score == 26 }
+            if (moonIndex >= 0) {
+                moonShooter = updatedPlayers[moonIndex].name
+                updatedPlayers.mapIndexed { i, p ->
+                    p.copy(score = if (i == moonIndex) 0 else 26)
+                }
+            } else {
+                updatedPlayers
+            }
+        } else {
+            updatedPlayers
+        }
+        val overallWinner = if (gameOver) finalPlayers.minBy { it.score }.name else null
 
         return HeartsGameState(
-            players = updatedPlayers,
+            players = finalPlayers,
             currentPlayerIndex = winnerPlay.playerIndex,
             leadSuit = null,
             currentTrick = emptyList(),
             heartsBroken = broken,
-            message = if (gameOver) {
-                "Round over! $overallWinner wins with the fewest points."
-            } else {
-                "${winner.name} takes the trick (+$trickPoints pts) and leads next."
+            trickNumber = state.trickNumber + 1,
+            message = when {
+                gameOver && moonShooter != null -> "$moonShooter shot the moon! $overallWinner wins with 0 pts."
+                gameOver -> "Round over! $overallWinner wins with the fewest points."
+                else -> "${winner.name} takes the trick (+$trickPoints pts) and leads next."
             },
             isGameOver = gameOver,
             winnerName = overallWinner,
+            shotTheMoonPlayer = moonShooter,
         )
     }
+
+    private fun isPointCard(card: Card): Boolean =
+        card.suit == Suit.HEARTS || (card.suit == Suit.SPADES && card.rank == Rank.QUEEN)
 }

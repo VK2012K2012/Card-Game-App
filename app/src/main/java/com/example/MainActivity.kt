@@ -111,6 +111,8 @@ import com.example.ui.theme.PaletteOption
 import com.example.ui.theme.ThemeColorPreset
 import com.example.durak.model.LocalMatchSetup
 import com.example.ui.theme.ThemeMode
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.ThemePreferences
 import com.example.ui.viewmodel.GameViewModel
 
@@ -600,6 +602,7 @@ private fun Material3ExpressiveNavigationRail(
     appearance: NavigationAppearance,
     onDestinationChange: (RootDestination) -> Unit,
 ) {
+    val hapticContext = LocalContext.current
     NavigationRail(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         windowInsets = NavigationRailDefaults.windowInsets,
@@ -608,7 +611,10 @@ private fun Material3ExpressiveNavigationRail(
             val selected = destination == item
             NavigationRailItem(
                 selected = selected,
-                onClick = { onDestinationChange(item) },
+                onClick = {
+                    com.example.ui.components.HapticsUtil.click(hapticContext)
+                    onDestinationChange(item)
+                },
                 icon = {
                     Icon(
                         imageVector = iconFor(item, selected),
@@ -643,6 +649,7 @@ private fun ShortExpressiveNavigationBar(
 ) {
     val isCompact = appearance == NavigationAppearance.COMPACT
     val iconSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val hapticContext = LocalContext.current
     ShortNavigationBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         windowInsets = NavigationBarDefaults.windowInsets,
@@ -656,18 +663,33 @@ private fun ShortExpressiveNavigationBar(
             )
             ShortNavigationBarItem(
                 selected = selected,
-                onClick = { onDestinationChange(item) },
+                onClick = {
+                    com.example.ui.components.HapticsUtil.click(hapticContext)
+                    onDestinationChange(item)
+                },
                 icon = {
+                    val localizedLabel = when (item) {
+                        RootDestination.PLAY -> LocalAppStrings.current.navPlay
+                        RootDestination.STATS -> LocalAppStrings.current.navStats
+                        RootDestination.SETTINGS -> LocalAppStrings.current.navSettings
+                    }
                     Icon(
                         imageVector = iconFor(item, selected),
-                        contentDescription = item.label,
+                        contentDescription = localizedLabel,
                         modifier = Modifier.graphicsLayer {
                             scaleX = iconScale
                             scaleY = iconScale
                         },
                     )
                 },
-                label = if (isCompact) null else ({ Text(item.label) }),
+                label = if (isCompact) null else ({
+                    val localizedLabel = when (item) {
+                        RootDestination.PLAY -> LocalAppStrings.current.navPlay
+                        RootDestination.STATS -> LocalAppStrings.current.navStats
+                        RootDestination.SETTINGS -> LocalAppStrings.current.navSettings
+                    }
+                    Text(localizedLabel)
+                }),
             )
         }
     }

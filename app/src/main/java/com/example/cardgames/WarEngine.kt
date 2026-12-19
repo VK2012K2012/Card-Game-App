@@ -76,7 +76,7 @@ class WarEngine {
             contenders = eligible
         }
 
-        val collected = battle
+        val collected = battle.shuffled()
         workingPlayers[winner].addAll(collected)
         val updated = workingPlayers.mapIndexed { index, cards -> WarPlayer(state.players[index].name, cards) }
         val remaining = updated.mapIndexedNotNull { index, player -> index.takeIf { player.cards.isNotEmpty() } }

@@ -19,6 +19,8 @@ object ThemePreferences {
     const val APP_LANGUAGE_KEY = "app_language_v1"
     const val SOUND_ENABLED_KEY = "sound_enabled_v1"
     const val ANIMATION_SPEED_KEY = "animation_speed_v1"
+    const val CARD_BACK_STYLE_KEY = "card_back_style_v1"
+    const val FOUR_COLOR_SUITS_KEY = "four_color_suits_v1"
 
     fun readMode(prefs: SharedPreferences): ThemeMode =
         ThemeMode.fromKey(prefs.getString(THEME_MODE_KEY, ThemeMode.SYSTEM.key))
@@ -80,6 +82,21 @@ object ThemePreferences {
 
     fun writeAnimationSpeed(prefs: SharedPreferences, speed: Int) {
         prefs.edit().putInt(ANIMATION_SPEED_KEY, speed.coerceIn(0, 2)).apply()
+    }
+
+    // 0 = Classic, 1 = Geometric, 2 = Pixel Dots, 3 = Royal
+    fun readCardBackStyle(prefs: SharedPreferences): Int =
+        prefs.getInt(CARD_BACK_STYLE_KEY, 0).coerceIn(0, 3)
+
+    fun writeCardBackStyle(prefs: SharedPreferences, style: Int) {
+        prefs.edit().putInt(CARD_BACK_STYLE_KEY, style.coerceIn(0, 3)).apply()
+    }
+
+    fun readFourColorSuits(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(FOUR_COLOR_SUITS_KEY, false)
+
+    fun writeFourColorSuits(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(FOUR_COLOR_SUITS_KEY, enabled).apply()
     }
 
     fun readPreset(prefs: SharedPreferences): ThemeColorPreset {

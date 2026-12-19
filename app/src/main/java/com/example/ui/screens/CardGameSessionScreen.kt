@@ -30,6 +30,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.example.ui.components.HapticsUtil
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +51,8 @@ import com.example.cardgames.CrazyEightsEngine
 import com.example.cardgames.GameDeck
 import com.example.cardgames.GoFishEngine
 import com.example.cardgames.HeartsEngine
+import com.example.cardgames.LastCardEngine
+import com.example.cardgames.SolitaireEngine
 import com.example.cardgames.SpadesEngine
 import com.example.cardgames.WarEngine
 import com.example.durak.model.Card
@@ -77,6 +83,8 @@ fun CardGameSessionScreen(
         CardGameId.BLACKJACK -> BlackjackSession(names, onBack)
         CardGameId.HEARTS -> HeartsSession(names, onBack)
         CardGameId.SPADES -> SpadesSession(names, onBack)
+        CardGameId.SOLITAIRE -> SolitaireSession(onBack)
+        CardGameId.LAST_CARD -> LastCardSession(names, onBack)
         else -> TableFeltBackground(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(24.dp)) {
                 ExpressiveBackButton(onClick = onBack, contentDescription = "Back")
@@ -85,67 +93,107 @@ fun CardGameSessionScreen(
     }
 }
 
-/** Shared top bar used by every new game session, matching the Durak table's header. */
+/** Shared Material 3 Expressive top bar for all card game tables. */
 @Composable
 private fun SessionHeader(title: String, subtitle: String, onBack: () -> Unit) {
+    val hapticContext = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ExpressiveBackButton(onClick = onBack, contentDescription = "Leave match")
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = tableAccentTextColor(),
-                fontWeight = FontWeight.ExtraBold
-            )
+        ExpressiveBackButton(
+            onClick = {
+                HapticsUtil.click(hapticContext)
+                onBack()
+            },
+            contentDescription = "Leave match",
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+            ) {
+                Text(
+                    text = title.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.titleLarge,
                 color = tablePrimaryTextColor(),
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
             )
         }
     }
 }
 
-/** Shared felt table surface every session's status text and cards sit on. */
+/** Shared Material 3 Expressive table surface with crisp hairline border and balanced spacing. */
 @Composable
-private fun SessionTable(content: @Composable ColumnScope.() -> Unit) {
+private fun SessionTable(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 560.dp),
         shape = ExpressiveCorners.ExtraExtraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp
+        tonalElevation = 2.dp,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+        ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content
+            content = content,
         )
     }
 }
 
+/** Expressive status pill with smooth animated message transitions across all card games. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StatusLine(message: String) {
     val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    AnimatedContent(
-        targetState = message,
-        transitionSpec = { fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec) },
-        label = "sessionStatus",
-    ) { text ->
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = tableSecondaryTextColor())
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+        border = BorderStroke(
+            width = 0.75.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        ),
+    ) {
+        AnimatedContent(
+            targetState = message,
+            transitionSpec = { fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec) },
+            label = "sessionStatus",
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        ) { text ->
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
@@ -691,6 +739,279 @@ private fun SpadesSession(names: List<String>, onBack: () -> Unit) {
                     state.players.joinToString("\n") { "${it.name}: ${it.tricksWon} tricks" },
                 onBack = onBack,
             )
+        }
+    }
+}
+
+@Composable
+private fun SolitaireSession(onBack: () -> Unit) {
+    val engine = remember { SolitaireEngine() }
+    var state by remember { mutableStateOf(engine.startGame(drawCount = 1)) }
+    var selectedColumn by remember { mutableStateOf<Int?>(null) }
+
+    TableFeltBackground(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SessionHeader(
+                title = "Solitaire",
+                subtitle = "Moves: ${state.moves} · Foundations: ${state.foundationCardCount}/52",
+                onBack = onBack,
+            )
+            SessionTable(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = state.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tableSecondaryTextColor(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TableFilledAction(
+                        title = "Stock (${state.stock.size})",
+                        onClick = {
+                            selectedColumn = null
+                            state = engine.drawFromStock(state)
+                        },
+                        enabled = !state.isGameOver,
+                    )
+                    TableOutlinedAction(
+                        title = "Undo",
+                        onClick = {
+                            selectedColumn = null
+                            state = engine.undo(state)
+                        },
+                        enabled = state.canUndo,
+                    )
+                    TableOutlinedAction(
+                        title = "New",
+                        onClick = {
+                            selectedColumn = null
+                            state = engine.startGame(drawCount = 1)
+                        },
+                    )
+                }
+                val wasteTop = state.waste.lastOrNull()
+                if (wasteTop != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PlayingCardView(
+                            card = wasteTop,
+                            width = 56.dp,
+                            height = 82.dp,
+                            isSelectable = true,
+                            onClick = {
+                                val next = engine.moveWasteToFoundation(state)
+                                if (next != state) {
+                                    state = next
+                                } else {
+                                    // Try auto-place onto first legal tableau column
+                                    val targetCol = state.tableau.indexOfFirst { col ->
+                                        engine.canPlaceOnTableau(col, wasteTop)
+                                    }
+                                    if (targetCol >= 0) {
+                                        state = engine.moveWasteToTableau(state, targetCol)
+                                    }
+                                }
+                            },
+                        )
+                        Text(
+                            text = "Tap waste card to auto-move",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tableSecondaryTextColor(),
+                        )
+                    }
+                }
+            }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(state.tableau.indices.toList()) { colIndex ->
+                    val column = state.tableau[colIndex]
+                    val topCard = column.lastOrNull()
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "C${colIndex + 1} (${column.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tableSecondaryTextColor(),
+                        )
+                        if (topCard != null) {
+                            PlayingCardView(
+                                card = topCard,
+                                width = 54.dp,
+                                height = 80.dp,
+                                isSelectable = true,
+                                isSelected = selectedColumn == colIndex,
+                                onClick = {
+                                    val fromCol = selectedColumn
+                                    if (fromCol == null) {
+                                        val movedFoundation = engine.moveTableauToFoundation(state, colIndex)
+                                        if (movedFoundation != state) {
+                                            state = movedFoundation
+                                        } else {
+                                            selectedColumn = colIndex
+                                        }
+                                    } else if (fromCol == colIndex) {
+                                        selectedColumn = null
+                                    } else {
+                                        val source = state.tableau[fromCol]
+                                        val startIdx = source.indexOfFirst { it.isFaceUp }
+                                        if (startIdx >= 0) {
+                                            state = engine.moveTableauStack(state, fromCol, startIdx, colIndex)
+                                        }
+                                        selectedColumn = null
+                                    }
+                                },
+                            )
+                        } else {
+                            Surface(
+                                onClick = {
+                                    val fromCol = selectedColumn
+                                    if (fromCol != null) {
+                                        val source = state.tableau[fromCol]
+                                        val startIdx = source.indexOfFirst { it.isFaceUp }
+                                        if (startIdx >= 0) {
+                                            state = engine.moveTableauStack(state, fromCol, startIdx, colIndex)
+                                        }
+                                        selectedColumn = null
+                                    } else {
+                                        state = engine.moveWasteToTableau(state, colIndex)
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
+                                modifier = Modifier.widthIn(min = 54.dp).padding(vertical = 24.dp),
+                            ) {
+                                Text(
+                                    text = "K",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = tableSecondaryTextColor(),
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastCardSession(names: List<String>, onBack: () -> Unit) {
+    val engine = remember { LastCardEngine() }
+    var state by remember(names) { mutableStateOf(engine.startGame(names)) }
+    var pendingWildCard by remember { mutableStateOf<Card?>(null) }
+
+    pendingWildCard?.let { wildCard ->
+        AlertDialog(
+            onDismissRequest = { pendingWildCard = null },
+            title = { Text("Choose suit for 8", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                FlexBox(
+                    config = {
+                        direction(FlexDirection.Row)
+                        wrap(FlexWrap.Wrap)
+                        justifyContent(FlexJustifyContent.Center)
+                        gap(8.dp)
+                    }
+                ) {
+                    Suit.entries.forEach { suit ->
+                        TableChoiceChip(
+                            title = "${suit.symbol} ${suit.suitName}",
+                            selected = state.activeSuit == suit,
+                            onClick = {
+                                state = engine.playCard(state, wildCard, declaredSuit = suit)
+                                pendingWildCard = null
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+
+    TableFeltBackground(Modifier.fillMaxSize()) {
+        val current = state.players[state.currentPlayerIndex]
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SessionHeader(
+                title = "Last Card",
+                subtitle = if (state.pendingDrawPenalty > 0) "Draw +${state.pendingDrawPenalty} penalty" else "Active: ${state.activeSuit.symbol} ${state.activeSuit.suitName}",
+                onBack = onBack,
+            )
+            SessionTable(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = state.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tableSecondaryTextColor(),
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlayingCardView(card = state.topCard, width = 62.dp, height = 90.dp, isSelectable = false)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "${current.name}'s turn (${current.hand.size} cards)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = tablePrimaryTextColor(),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TableFilledAction(
+                                title = if (state.pendingDrawPenalty > 0) "Draw ${state.pendingDrawPenalty}" else "Draw",
+                                onClick = { state = engine.draw(state) },
+                                enabled = !state.isGameOver,
+                            )
+                            TableOutlinedAction(
+                                title = "New",
+                                onClick = { state = engine.startGame(names) },
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(current.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
+                    val playable = engine.canPlay(state, card)
+                    PlayingCardView(
+                        card = card,
+                        width = 58.dp,
+                        height = 86.dp,
+                        isSelectable = playable,
+                        onClick = {
+                            if (card.rank == Rank.EIGHT) {
+                                pendingWildCard = card
+                            } else {
+                                state = engine.playCard(state, card)
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 }

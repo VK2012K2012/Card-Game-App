@@ -106,6 +106,7 @@ import com.example.BuildConfig
 import com.example.NavigationAppearance
 import com.example.ui.theme.CustomPalette
 import com.example.ui.components.HapticsUtil
+import com.example.ui.i18n.LocalAppStrings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -132,6 +133,7 @@ fun SettingsCustomizerScreen(
     onOpenDesign: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember(ctx) { ctx.getSharedPreferences("appearance_prefs", android.content.Context.MODE_PRIVATE) }
@@ -267,7 +269,7 @@ fun SettingsCustomizerScreen(
 
             // 1. CUSTOMIZATION (Design, Vibration, Animations)
             item {
-                SectionLabel("CUSTOMIZATION")
+                SectionLabel(strings.sectionCustomization)
                 Spacer(Modifier.height(8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -292,16 +294,16 @@ fun SettingsCustomizerScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
-                        content = { Text("Design", fontWeight = FontWeight.SemiBold) },
+                        content = { Text(strings.designTitle, fontWeight = FontWeight.SemiBold) },
                     )
 
                     Text(
-                        text = "Vibration",
+                        text = strings.vibrationTitle,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
-                    val hapticOptions = listOf(0 to "Off", 1 to "Light", 2 to "Med", 3 to "Strong")
+                    val hapticOptions = listOf(0 to strings.vibrationOff, 1 to strings.vibrationLight, 2 to strings.vibrationMed, 3 to strings.vibrationStrong)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -337,12 +339,12 @@ fun SettingsCustomizerScreen(
                     }
 
                     Text(
-                        text = "Animations",
+                        text = strings.animationsTitle,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
-                    val animOptions = listOf(0 to "Fast", 1 to "Normal", 2 to "Slow")
+                    val animOptions = listOf(0 to strings.animFast, 1 to strings.animNormal, 2 to strings.animSlow)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -380,7 +382,7 @@ fun SettingsCustomizerScreen(
 
             // 2. GENERAL (Sound effects, Language)
             item {
-                SectionLabel("GENERAL")
+                SectionLabel(strings.sectionGeneral)
                 Spacer(Modifier.height(8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -394,15 +396,15 @@ fun SettingsCustomizerScreen(
                         },
                         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                         colors = itemColors,
-                        supportingContent = { Text("Card deal and round feedback audio") },
+                        supportingContent = { Text(strings.soundEffectsSubtitle) },
                         trailingContent = { Switch(checked = soundEnabled, onCheckedChange = null) },
-                        content = { Text("Sound effects", fontWeight = FontWeight.SemiBold) },
+                        content = { Text(strings.soundEffectsTitle, fontWeight = FontWeight.SemiBold) },
                     )
                 }
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Language",
+                    text = strings.languageTitle,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -456,7 +458,7 @@ fun SettingsCustomizerScreen(
 
             // 3. DATA & BACKUP (.cghbackup export/restore + clear match history)
             item {
-                SectionLabel("DATA & BACKUP")
+                SectionLabel(strings.sectionDataBackup)
                 Spacer(Modifier.height(8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -509,7 +511,7 @@ fun SettingsCustomizerScreen(
 
             // 4. APP (About & Updates)
             item {
-                SectionLabel("APP")
+                SectionLabel(strings.sectionApp)
                 Spacer(Modifier.height(8.dp))
                 SegmentedListItem(
                     onClick = onOpenAbout,
@@ -530,7 +532,7 @@ fun SettingsCustomizerScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
-                    content = { Text("About", fontWeight = FontWeight.SemiBold) },
+                    content = { Text(strings.aboutTitle, fontWeight = FontWeight.SemiBold) },
                 )
             }
         }
@@ -587,7 +589,7 @@ fun DesignCustomizationScreen(
 
         // 1. THEME MODE (independent from color palette!)
         item {
-            SectionLabel("THEME MODE")
+            SectionLabel(LocalAppStrings.current.themeModeLabel)
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -641,28 +643,11 @@ fun DesignCustomizationScreen(
                 }
 
                 val hasAmoled = true
-                val modeGroupCount = if (hasAmoled) 3 else 2
-                SegmentedListItem(
-                    onClick = { onMonochromeChange(!monochrome) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = modeGroupCount),
-                    colors = itemColors,
-                    leadingContent = {
-                        AdaptiveIconBadge(
-                            icon = Icons.Default.Contrast,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                    supportingContent = { Text("Use neutral default colors instead of palette accents") },
-                    trailingContent = {
-                        Switch(checked = monochrome, onCheckedChange = null)
-                    },
-                    content = { Text("Default colors (off = custom palette)", fontWeight = FontWeight.Medium) },
-                )
+                val modeGroupCount = if (hasAmoled) 2 else 1
                 if (hasAmoled) {
                     SegmentedListItem(
                         onClick = { onAmoledBlackChange(!amoledBlack) },
-                        shapes = ListItemDefaults.segmentedShapes(index = 2, count = modeGroupCount),
+                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = modeGroupCount),
                         colors = itemColors,
                         leadingContent = {
                             AdaptiveIconBadge(
@@ -671,11 +656,11 @@ fun DesignCustomizationScreen(
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             )
                         },
-                        supportingContent = { Text("True #000000 surfaces in dark mode") },
+                        supportingContent = { Text(LocalAppStrings.current.amoledSubtitle) },
                         trailingContent = {
                             Switch(checked = amoledBlack, onCheckedChange = null)
                         },
-                        content = { Text("AMOLED pure black", fontWeight = FontWeight.Medium) },
+                        content = { Text(LocalAppStrings.current.amoledTitle, fontWeight = FontWeight.Medium) },
                     )
                 }
             }
@@ -683,7 +668,25 @@ fun DesignCustomizationScreen(
 
         // 2. COLOR PALETTE (Pixel-style 3-tone circular swatches, always editable independently of theme mode)
         item {
-            SectionLabel("COLORS")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SectionLabel(LocalAppStrings.current.colorsLabel)
+                TextButton(
+                    onClick = { onMonochromeChange(!monochrome) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    Text(
+                        text = if (monochrome) "Default ✓" else "Default",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (monochrome) FontWeight.Bold else FontWeight.Medium,
+                        color = if (monochrome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             AnimatedContent(
                 targetState = showCustomEditor,
@@ -1383,21 +1386,22 @@ private fun CustomSettingsPaletteEditor(
                         checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                     modifier = Modifier
                         .weight(1f)
                         .semantics { role = Role.RadioButton },
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(12.dp)
+                            .size(10.dp)
                             .clip(CircleShape)
                             .background(roleColor)
                             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = roleLabel,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1524,24 +1528,34 @@ private fun ColorGradientSlider(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // Native Material 3 Expressive Slider with real press/drag animations tinted to the selected color
+        // Native Material 3 Expressive Slider with the gradient integrated directly onto the track
+        val sliderState = remember(thumbColor) {
+            androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f))
+        }
+        val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         Slider(
-            value = fraction.coerceIn(0f, 1f),
+            state = sliderState,
             onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },
             modifier = Modifier.fillMaxWidth(),
             colors = SliderDefaults.colors(
                 thumbColor = thumbColor,
-                activeTrackColor = thumbColor.copy(alpha = 0.85f),
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                activeTrackColor = Color.Transparent,
+                inactiveTrackColor = Color.Transparent,
             ),
-        )
-        // Thin spectrum reference strip beneath the native slider
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(CircleShape)
-                .background(brush)
+            track = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp)
+                        .clip(CircleShape)
+                        .background(brush)
+                        .border(
+                            width = 0.75.dp,
+                            color = trackOutline,
+                            shape = CircleShape,
+                        ),
+                )
+            },
         )
     }
 }

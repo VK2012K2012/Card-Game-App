@@ -63,6 +63,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -825,58 +826,173 @@ private fun AdaptiveHandRow(
     onSelectCard: (GameCard) -> Unit
 ) {
     val hapticContext = LocalContext.current
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 6.dp)
-    ) {
-        val cardCount = hand.size.coerceAtLeast(1)
-        val gap = 6.dp
-        val availableWidth = maxWidth - (gap * (cardCount - 1))
-        val adaptiveWidth = (availableWidth / cardCount).coerceIn(44.dp, 61.dp)
-        val adaptiveHeight = adaptiveWidth * (90f / 61f)
+    val handListState = rememberLazyListState()
+    var sortBySuit by remember { mutableStateOf(true) }
 
-        val dealSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            hand.forEachIndexed { index, card ->
-                var cardAppeared by remember(card.id) { mutableStateOf(false) }
-                LaunchedEffect(card.id) { cardAppeared = true }
-                val dealProgress by animateFloatAsState(
-                    targetValue = if (cardAppeared) 1f else 0f,
-                    animationSpec = dealSpatialSpec,
-                    label = "cardDealEntrance"
+    val displayHand = remember(hand, sortBySuit, gameState.trumpSuit) {
+        if (sortBySuit) {
+            hand.sortedWith(
+                compareBy<GameCard>(
+                    { if (it.suit == gameState.trumpSuit) 1 else 0 },
+                    { it.suit.ordinal },
+                    { it.rank.value }
                 )
-                val playable = !isHumanTurn || isCardPlayableInDurak(card, gameState, isHumanDefender)
-                val targetAlpha = if (playable) 1f else 0.50f
-                val playableAlpha by animateFloatAsState(
-                    targetValue = targetAlpha,
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
-                    label = "cardPlayableAlpha"
+            )
+        } else {
+            hand.sortedWith(compareBy<GameCard>({ it.rank.value }, { it.suit.ordinal }))
+        }
+    }
+
+    // Keep selected card scrolled into view when user has many cards
+    LaunchedEffect(selectedCard?.id, displayHand.size) {
+        val selectedIndex = displayHand.indexOfFirst { it.id == selectedCard?.id }
+        if (selectedIndex >= 0 && displayHand.size > 6) {
+            handListState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (displayHand.size >= 7) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${displayHand.size} cards · swipe to browse",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                PlayingCardView(
-                    card = card,
-                    modifier = Modifier
-                        .testTag("human-hand-card")
-                        .graphicsLayer {
-                            alpha = (dealProgress * playableAlpha).coerceIn(0f, 1f)
-                            translationY = (1f - dealProgress) * (28f + index * 10f)
-                            val s = 0.88f + 0.12f * dealProgress
-                            scaleX = s
-                            scaleY = s
-                        },
-                    width = adaptiveWidth,
-                    height = adaptiveHeight,
-                    isSelectable = isHumanTurn,
-                    isSelected = selectedCard?.id == card.id,
+                TextButton(
                     onClick = {
                         HapticsUtil.click(hapticContext)
-                        onSelectCard(card)
+                        sortBySuit = !sortBySuit
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(26.dp)
+                ) {
+                    Text(
+                        text = if (sortBySuit) "Sort: Suit" else "Sort: Rank",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 6.dp)
+        ) {
+            val cardCount = displayHand.size.coerceAtLeast(1)
+            val gap = 6.dp
+            val minReadableWidth = 52.dp
+            val totalNeededWidth = (minReadableWidth * cardCount) + (gap * (cardCount - 1)) + 8.dp
+            val needsScroll = totalNeededWidth > maxWidth
+            val adaptiveWidth = if (needsScroll) {
+                58.dp
+            } else {
+                val availableWidth = maxWidth - (gap * (cardCount - 1))
+                (availableWidth / cardCount).coerceIn(minReadableWidth, 64.dp)
+            }
+            val adaptiveHeight = adaptiveWidth * (90f / 61f)
+            val dealSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+
+            if (needsScroll) {
+                LazyRow(
+                    state = handListState,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    itemsIndexed(
+                        items = displayHand,
+                        key = { _, card -> card.id },
+                        contentType = { _, _ -> "playingCard" }
+                    ) { index, card ->
+                        var cardAppeared by remember(card.id) { mutableStateOf(false) }
+                        LaunchedEffect(card.id) { cardAppeared = true }
+                        val dealProgress by animateFloatAsState(
+                            targetValue = if (cardAppeared) 1f else 0f,
+                            animationSpec = dealSpatialSpec,
+                            label = "cardDealEntrance"
+                        )
+                        val playable = !isHumanTurn || isCardPlayableInDurak(card, gameState, isHumanDefender)
+                        val targetAlpha = if (playable) 1f else 0.68f
+                        val playableAlpha by animateFloatAsState(
+                            targetValue = targetAlpha,
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
+                            label = "cardPlayableAlpha"
+                        )
+                        PlayingCardView(
+                            card = card,
+                            modifier = Modifier
+                                .testTag("human-hand-card")
+                                .graphicsLayer {
+                                    alpha = (dealProgress * playableAlpha).coerceIn(0f, 1f)
+                                    translationY = (1f - dealProgress) * (20f + (index % 5) * 8f)
+                                    val s = 0.90f + 0.10f * dealProgress
+                                    scaleX = s
+                                    scaleY = s
+                                },
+                            width = adaptiveWidth,
+                            height = adaptiveHeight,
+                            isSelectable = isHumanTurn,
+                            isSelected = selectedCard?.id == card.id,
+                            onClick = {
+                                HapticsUtil.click(hapticContext)
+                                onSelectCard(card)
+                            }
+                        )
                     }
-                )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    displayHand.forEachIndexed { index, card ->
+                        var cardAppeared by remember(card.id) { mutableStateOf(false) }
+                        LaunchedEffect(card.id) { cardAppeared = true }
+                        val dealProgress by animateFloatAsState(
+                            targetValue = if (cardAppeared) 1f else 0f,
+                            animationSpec = dealSpatialSpec,
+                            label = "cardDealEntrance"
+                        )
+                        val playable = !isHumanTurn || isCardPlayableInDurak(card, gameState, isHumanDefender)
+                        val targetAlpha = if (playable) 1f else 0.68f
+                        val playableAlpha by animateFloatAsState(
+                            targetValue = targetAlpha,
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
+                            label = "cardPlayableAlpha"
+                        )
+                        PlayingCardView(
+                            card = card,
+                            modifier = Modifier
+                                .testTag("human-hand-card")
+                                .graphicsLayer {
+                                    alpha = (dealProgress * playableAlpha).coerceIn(0f, 1f)
+                                    translationY = (1f - dealProgress) * (24f + index * 8f)
+                                    val s = 0.88f + 0.12f * dealProgress
+                                    scaleX = s
+                                    scaleY = s
+                                },
+                            width = adaptiveWidth,
+                            height = adaptiveHeight,
+                            isSelectable = isHumanTurn,
+                            isSelected = selectedCard?.id == card.id,
+                            onClick = {
+                                HapticsUtil.click(hapticContext)
+                                onSelectCard(card)
+                            }
+                        )
+                    }
+                }
             }
         }
     }

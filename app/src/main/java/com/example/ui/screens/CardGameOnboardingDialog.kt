@@ -617,11 +617,15 @@ private fun CustomizeStep(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
+            val hapticCtx = LocalContext.current
             val modes = listOf(ThemeMode.SYSTEM to "Auto", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark")
             modes.forEachIndexed { index, (mode, label) ->
                 ToggleButton(
                     checked = selectedMode == mode,
-                    onCheckedChange = { onModeChange(mode) },
+                    onCheckedChange = {
+                        HapticsUtil.click(hapticCtx)
+                        onModeChange(mode)
+                    },
                     shapes = when (index) {
                         0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                         modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
