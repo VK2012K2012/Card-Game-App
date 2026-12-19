@@ -172,7 +172,8 @@ jobs:
                 selected = selected,
                 colors = ShortNavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
+                    selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onSurface,
                     selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -289,7 +290,7 @@ jobs:
           else:
               print(f"Removed {removed_custom} duplicate Custom colors SegmentedListItem block(s).")
           typo_re = re.compile(r"(\}\s*\}\s*\})\s*\n\s*// 3\. TYPOGRAPHY")
-          s6, n_typo = typo_re.subn(r"\n                    }\n                }\n            }\n            }\n        }\n\n        // 3. TYPOGRAPHY", s6, count=1)
+          s6, n_typo = typo_re.subn(r"\n                    }\n                }\n            }\n        }\n\n        // 3. TYPOGRAPHY", s6, count=1)
           if n_typo == 0:
               print("Warning: TYPOGRAPHY closing braces anchor not matched; leaving as-is.")
 
@@ -346,6 +347,9 @@ jobs:
               'text = { Text(LocalAppStrings.current.deleteLabel) },',
               "SavedCustomPaletteTile deleteLabel",
           )
+          open_braces = s6.count("{")
+          close_braces = s6.count("}")
+          assert open_braces == close_braces, f"Unbalanced braces in SettingsCustomizerScreen.kt: {open_braces} open vs {close_braces} close"
           p6.write_text(s6, encoding="utf-8")
           print("All v1.5.1 patches applied successfully!")
           PYEOF
