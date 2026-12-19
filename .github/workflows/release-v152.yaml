@@ -21,7 +21,7 @@ jobs:
       - name: Apply v1.5.2 patch files
         run: |
           set -euo pipefail
-          unzip -o Card-Game-App-v1.5.2-patch.zip -d .
+          unzip -o "Card-Game-App-v1.5.2-patch (1).zip" -d .
           grep -n 'versionName' app/build.gradle.kts
           grep -n 'versionCode' app/build.gradle.kts
           grep -q 'versionName = "1.5.2"' app/build.gradle.kts
@@ -67,7 +67,7 @@ jobs:
           rm -f /tmp/release.jks
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -f .github/workflows/release-v152.yaml Card-Game-App-v1.5.2-patch.zip release-v152.yaml.txt
+          rm -f .github/workflows/release-v152.yaml Card-Game-App-v1.5.2-patch.zip "Card-Game-App-v1.5.2-patch (1).zip" release-v152.yaml.txt "release-v152.yaml (1).txt"
           git add -A
           git reset -- Card-Game-Hub-v1.5.2.apk
           git commit -m "Release Card Game Hub v1.5.2 (clean rebuild)" || echo "No changes to commit"
