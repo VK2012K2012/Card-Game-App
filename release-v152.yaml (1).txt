@@ -1,0 +1,99 @@
+name: Release v1.5.2
+
+on:
+  push:
+    paths:
+      - '.github/workflows/release-v152.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply v1.5.2 patch files
+        run: |
+          set -euo pipefail
+          unzip -o Card-Game-App-v1.5.2-patch.zip -d .
+          grep -n 'versionName' app/build.gradle.kts
+          grep -n 'versionCode' app/build.gradle.kts
+          grep -q 'versionName = "1.5.2"' app/build.gradle.kts
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare signing keystore if configured
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/release.jks
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "ANDROID_KEYSTORE_PATH=/tmp/release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run unit tests, lint and build APK
+        run: |
+          set -euo pipefail
+          ./gradlew testDebugUnitTest lintDebug assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk Card-Game-Hub-v1.5.2.apk
+          ls -lh Card-Game-Hub-v1.5.2.apk
+          sha256sum Card-Game-Hub-v1.5.2.apk
+
+      - name: Commit updated v1.5.2 source and clean up
+        run: |
+          rm -f /tmp/release.jks
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/release-v152.yaml Card-Game-App-v1.5.2-patch.zip release-v152.yaml.txt
+          git add -A
+          git reset -- Card-Game-Hub-v1.5.2.apk
+          git commit -m "Release Card Game Hub v1.5.2 (clean rebuild)" || echo "No changes to commit"
+          git push origin main
+
+      - name: Replace old v1.5.2 tag if present
+        run: |
+          git push origin :refs/tags/v1.5.2 || true
+          git tag -fa v1.5.2 -m "Card Game Hub v1.5.2"
+          git push origin v1.5.2 --force
+
+      - name: Publish GitHub Release v1.5.2
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.5.2
+          name: Card Game Hub v1.5.2
+          body: |
+            Card Game Hub v1.5.2 (clean rebuild)
+            - Restored native Default colors SegmentedListItem + Switch with AnimatedVisibility and smooth pill corners
+            - Removed duplicate Custom colors row below the palette grid
+            - Restored SavedCustomPaletteTile press/long-press morph animation (turns square before Delete menu)
+            - Fixed inverted Use default font switch
+            - Restored native Material 3 Slider thumb with neutral grey thumbColor and zero drag reset
+            - Harmonized all non-destructive AdaptiveIconBadge colors to primaryContainer/onPrimaryContainer
+            - Sharpened outlines on custom palette tiles and Add tile for dark & AMOLED themes
+            - Added Leaderboard bottom navigation tab (LeaderboardScreen) with win rate, wins, best streak & per-game ranking
+            - Added P2pSessionManager foundation for peer-to-peer multiplayer rooms and packet sync
+            - Kept clean Durak header, edge-to-edge hand scrolling, centered Home pills, expressive Leave Match dialog, grouped Language picker, clean About update card, and full 7-language localization
+          files: Card-Game-Hub-v1.5.2.apk
