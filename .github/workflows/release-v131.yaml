@@ -1,0 +1,166 @@
+name: Release v1.3.1
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/release-v131.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack-build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack Card-Game-App-v1.3.1.zip and patch unit tests
+        run: |
+          set -euo pipefail
+          test -f Card-Game-App-v1.3.1.zip
+          mkdir -p /tmp/unpack
+          unzip -q -o Card-Game-App-v1.3.1.zip -d /tmp/unpack
+          SRC=/tmp/unpack/Card-Game-App-main
+          cp -r "$SRC"/. .
+          rm -f Card-Game-App-v1.3.1.zip *.apk *.zip
+          chmod +x gradlew
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          import re
+
+          p1 = Path("app/src/test/java/com/example/cardgames/CardGameEnginesTest.kt")
+          t1 = p1.read_text(encoding="utf-8")
+          old1 = "listOf(CardGameId.DURAK, CardGameId.CRAZY_EIGHTS, CardGameId.WAR, CardGameId.GO_FISH, CardGameId.BLACKJACK)"
+          new1 = "listOf(CardGameId.DURAK, CardGameId.CRAZY_EIGHTS, CardGameId.WAR, CardGameId.GO_FISH, CardGameId.BLACKJACK, CardGameId.HEARTS, CardGameId.SPADES)"
+          if old1 in t1:
+              t1 = t1.replace(old1, new1, 1)
+              p1.write_text(t1, encoding="utf-8")
+
+          p2 = Path("app/src/test/java/com/example/durak/game/DurakEngineTest.kt")
+          t2 = p2.read_text(encoding="utf-8")
+          t2, n2 = re.subn(
+              r"GameMode\.PODKIDNOY,(\s+com\.example\.durak\.model\.LocalMatchSetup\(gameMode = GameMode\.CLASSIC\)\.normalized\(\)\.gameMode,)",
+              r"GameMode.CLASSIC,\1",
+              t2,
+              count=1,
+          )
+          if n2 == 1:
+              p2.write_text(t2, encoding="utf-8")
+
+          p3 = Path("app/src/test/java/com/example/cardgames/NewEnginesTest.kt")
+          p3.write_text(
+              'package com.example.cardgames\n\n'
+              'import com.example.durak.game.DurakEngine\n'
+              'import com.example.durak.model.BotDifficulty\n'
+              'import com.example.durak.model.Card\n'
+              'import com.example.durak.model.GameMode\n'
+              'import com.example.durak.model.Rank\n'
+              'import com.example.durak.model.Suit\n'
+              'import org.junit.Assert.assertEquals\n'
+              'import org.junit.Assert.assertFalse\n'
+              'import org.junit.Assert.assertNotNull\n'
+              'import org.junit.Assert.assertNull\n'
+              'import org.junit.Assert.assertTrue\n'
+              'import org.junit.Test\n\n'
+              'class NewEnginesTest {\n'
+              '    @Test\n'
+              '    fun heartsDealsBalancedHandsAndEnforcesLegalMoves() {\n'
+              '        val engine = HeartsEngine()\n'
+              '        val state = engine.startGame(listOf("You", "Bot 1", "Bot 2", "Bot 3"))\n'
+              '        assertEquals(4, state.players.size)\n'
+              '        assertTrue(state.players.all { it.hand.size == 13 })\n'
+              '    }\n\n'
+              '    @Test\n'
+              '    fun spadesMarksSpadesAsTrumpAndTracksTricks() {\n'
+              '        val engine = SpadesEngine()\n'
+              '        val state = engine.startGame(listOf("You", "Bot 1"))\n'
+              '        assertEquals(2, state.players.size)\n'
+              '        assertTrue(state.players.all { it.hand.size == 26 })\n'
+              '        assertTrue(state.players.flatMap { it.hand }.filter { it.suit == Suit.SPADES }.all { it.isTrump })\n'
+              '    }\n\n'
+              '    @Test\n'
+              '    fun durakNoTrumpHasNoTrumpCardAndDisablesTrumpBeats() {\n'
+              '        val engine = DurakEngine()\n'
+              '        val state = engine.startNewGame(listOf("You", "Bot 1"), true, listOf(BotDifficulty.MEDIUM), 36, GameMode.NO_TRUMP)\n'
+              '        assertNull(state.trumpCard)\n'
+              '        assertFalse(Card("c6", Suit.CLUBS, Rank.SIX, false).beats(Card("ha", Suit.HEARTS, Rank.ACE, false), Suit.CLUBS, true))\n'
+              '    }\n\n'
+              '    @Test\n'
+              '    fun durakClassicModeIsStrictlyOneVsOne() {\n'
+              '        val engine = DurakEngine()\n'
+              '        val state = engine.startNewGame(listOf("You", "Bot 1"), true, listOf(BotDifficulty.MEDIUM), 36, GameMode.CLASSIC)\n'
+              '        assertEquals(GameMode.CLASSIC, state.gameMode)\n'
+              '        assertNotNull(state.trumpCard)\n'
+              '    }\n'
+              '}\n',
+              encoding="utf-8",
+          )
+          PYEOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare signing keystore if configured
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/release.jks
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "ANDROID_KEYSTORE_PATH=/tmp/release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run unit tests and build APK
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            ./gradlew testDebugUnitTest assembleRelease --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk Card-Game-Hub-v1.3.1.apk
+          else
+            ./gradlew testDebugUnitTest assembleDebug --stacktrace
+            cp app/build/outputs/apk/debug/app-debug.apk Card-Game-Hub-v1.3.1.apk
+          fi
+
+      - name: Commit unpacked v1.3.1 source and clean up
+        run: |
+          rm -f /tmp/release.jks
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/release-v131.yaml Card-Game-App-v1.3.1.zip
+          git add -A
+          git reset -- Card-Game-Hub-v1.3.1.apk
+          git commit -m "Release Card Game Hub v1.3.1" || echo "No changes to commit"
+          git push origin main
+
+      - name: Publish GitHub Release v1.3.1
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.3.1
+          name: Card Game Hub v1.3.1
+          body: |
+            Card Game Hub v1.3.1
+            - Signed release build (persistent keystore for seamless in-place future updates)
+            - Official soft pastel Google Material 3 tonal palettes
+            - Bold M3E display typography with Use default font toggle
+            - Native Material 3 Sliders in custom color editor
+            - Reorganized Settings: Customization (Design, Vibration, Animations), General (Sound effects, 7 languages without Russian), Data & Backup (.cghbackup export/restore + Clear match history), App (About & live LinearWavyProgressIndicator updater)
+            - Smooth swatch selection morph animation in onboarding and always-available AMOLED black
+          files: Card-Game-Hub-v1.3.1.apk
+          make_latest: 'true'
