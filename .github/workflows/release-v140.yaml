@@ -67,6 +67,101 @@ jobs:
           grep -q 'versionName = "1.4.0"' app/build.gradle.kts
           grep -q 'versionCode = 19' app/build.gradle.kts
 
+      - name: Fix v1.4.0 Kotlin compile errors
+        run: |
+          python3 - << 'EOF'
+          from pathlib import Path
+
+          ma = Path("app/src/main/java/com/example/MainActivity.kt").read_text(encoding="utf-8")
+          ma = ma.replace(
+              "    NavigationRail(\n        containerColor = MaterialTheme.colorScheme.surfaceContainer,",
+              "    val hapticContext = LocalContext.current\n    NavigationRail(\n        containerColor = MaterialTheme.colorScheme.surfaceContainer,",
+              1,
+          )
+          ma = ma.replace(
+              "            ShortNavigationBarItem(\n                selected = selected,\n                onClick = { onDestinationChange(item) },",
+              "            ShortNavigationBarItem(\n                selected = selected,\n                onClick = {\n                    com.example.ui.components.HapticsUtil.click(hapticContext)\n                    onDestinationChange(item)\n                },",
+              1,
+          )
+          Path("app/src/main/java/com/example/MainActivity.kt").write_text(ma, encoding="utf-8")
+
+          cs = Path("app/src/main/java/com/example/ui/screens/CardGameSessionScreen.kt").read_text(encoding="utf-8")
+          idx = cs.index("private fun SolitaireSession(")
+          head, tail = cs[:idx], cs[idx:]
+          tail = tail.replace('label = "Stock (${state.stock.size})"', 'title = "Stock (${state.stock.size})"')
+          tail = tail.replace('label = "Undo"', 'title = "Undo"')
+          tail = tail.replace('label = "New"', 'title = "New"')
+          tail = tail.replace('label = "${suit.symbol} ${suit.suitName}"', 'title = "${suit.symbol} ${suit.suitName}"')
+          tail = tail.replace('label = if (state.pendingDrawPenalty > 0) "Draw ${state.pendingDrawPenalty}" else "Draw"',
+                              'title = if (state.pendingDrawPenalty > 0) "Draw ${state.pendingDrawPenalty}" else "Draw"')
+          tail = tail.replace("shape = ExpressiveCorners.Card,", "shape = RoundedCornerShape(12.dp),")
+          Path("app/src/main/java/com/example/ui/screens/CardGameSessionScreen.kt").write_text(head + tail, encoding="utf-8")
+
+          sc = Path("app/src/main/java/com/example/ui/screens/SettingsCustomizerScreen.kt").read_text(encoding="utf-8")
+          old_s = """        // Native Material 3 Expressive Slider with the gradient integrated directly onto the track
+                  Slider(
+                      value = fraction.coerceIn(0f, 1f),
+                      onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },
+                      modifier = Modifier.fillMaxWidth(),
+                      colors = SliderDefaults.colors(
+                          thumbColor = thumbColor,
+                          activeTrackColor = Color.Transparent,
+                          inactiveTrackColor = Color.Transparent,
+                      ),
+                      track = {
+                          Box(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .height(14.dp)
+                                  .clip(CircleShape)
+                                  .background(brush)
+                                  .border(
+                                      width = 0.75.dp,
+                                      color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                      shape = CircleShape,
+                                  ),
+                          )
+                      },
+                  )"""
+          new_s = """        // Native Material 3 Expressive Slider with the gradient integrated directly onto the track
+                  val sliderState = remember(thumbColor) { androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f), valueRange = 0f..1f) }
+                  LaunchedEffect(fraction) {
+                      val clamped = fraction.coerceIn(0f, 1f)
+                      if (kotlin.math.abs(sliderState.value - clamped) > 0.002f) {
+                          sliderState.value = clamped
+                      }
+                  }
+                  LaunchedEffect(sliderState.value) {
+                      onFractionChange(sliderState.value.coerceIn(0f, 1f))
+                  }
+                  val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                  Slider(
+                      state = sliderState,
+                      modifier = Modifier.fillMaxWidth(),
+                      colors = SliderDefaults.colors(
+                          thumbColor = thumbColor,
+                          activeTrackColor = Color.Transparent,
+                          inactiveTrackColor = Color.Transparent,
+                      ),
+                      track = {
+                          Box(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .height(14.dp)
+                                  .clip(CircleShape)
+                                  .background(brush)
+                                  .border(
+                                      width = 0.75.dp,
+                                      color = trackOutline,
+                                      shape = CircleShape,
+                                  ),
+                          )
+                      },
+                  )"""
+          sc = sc.replace(old_s, new_s, 1)
+          Path("app/src/main/java/com/example/ui/screens/SettingsCustomizerScreen.kt").write_text(sc, encoding="utf-8")
+          EOF
+
       - name: Run unit tests, lint and build APK
         run: |
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
