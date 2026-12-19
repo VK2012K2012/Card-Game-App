@@ -1,4 +1,4 @@
-name: Release v1.3.1
+name: Release v1.3.0
 
 on:
   push:
@@ -17,15 +17,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack Card-Game-App-v1.3.1.zip and patch unit tests
+      - name: Unpack Card-Game-App-v1.3.1 (2).zip and patch unit tests
         run: |
           set -euo pipefail
-          test -f Card-Game-App-v1.3.1.zip
+          test -f "Card-Game-App-v1.3.1 (2).zip"
           mkdir -p /tmp/unpack
-          unzip -q -o Card-Game-App-v1.3.1.zip -d /tmp/unpack
+          unzip -q -o "Card-Game-App-v1.3.1 (2).zip" -d /tmp/unpack
           SRC=/tmp/unpack/Card-Game-App-main
           cp -r "$SRC"/. .
-          rm -f Card-Game-App-v1.3.1.zip *.apk *.zip
+          rm -f "Card-Game-App-v1.3.1 (2).zip" *.apk *.zip
           chmod +x gradlew
           python3 - << 'PYEOF'
           from pathlib import Path
@@ -128,39 +128,44 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Clean up duplicate ColorGradientSlider and set version to 1.3.0
+        run: |
+          if [ "$(wc -l < app/src/main/java/com/example/ui/screens/SettingsCustomizerScreen.kt)" -gt 1547 ]; then head -n 1547 app/src/main/java/com/example/ui/screens/SettingsCustomizerScreen.kt > /tmp/sc.kt && mv /tmp/sc.kt app/src/main/java/com/example/ui/screens/SettingsCustomizerScreen.kt; fi
+          sed -i 's/versionName = "1.3.1"/versionName = "1.3.0"/' app/build.gradle.kts
+
       - name: Run unit tests and build APK
         run: |
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             ./gradlew testDebugUnitTest assembleRelease --stacktrace
-            cp app/build/outputs/apk/release/app-release.apk Card-Game-Hub-v1.3.1.apk
+            cp app/build/outputs/apk/release/app-release.apk Card-Game-Hub-v1.3.0.apk
           else
             ./gradlew testDebugUnitTest assembleDebug --stacktrace
-            cp app/build/outputs/apk/debug/app-debug.apk Card-Game-Hub-v1.3.1.apk
+            cp app/build/outputs/apk/debug/app-debug.apk Card-Game-Hub-v1.3.0.apk
           fi
 
-      - name: Commit unpacked v1.3.1 source and clean up
+      - name: Commit unpacked v1.3.0 source and clean up
         run: |
           rm -f /tmp/release.jks
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -f .github/workflows/release-v131.yaml Card-Game-App-v1.3.1.zip
+          rm -f .github/workflows/release-v131.yaml "Card-Game-App-v1.3.1 (2).zip"
           git add -A
-          git reset -- Card-Game-Hub-v1.3.1.apk
-          git commit -m "Release Card Game Hub v1.3.1" || echo "No changes to commit"
+          git reset -- Card-Game-Hub-v1.3.0.apk
+          git commit -m "Release Card Game Hub v1.3.0" || echo "No changes to commit"
           git push origin main
 
-      - name: Publish GitHub Release v1.3.1
+      - name: Publish GitHub Release v1.3.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.1
-          name: Card Game Hub v1.3.1
+          tag_name: v1.3.0
+          name: Card Game Hub v1.3.0
           body: |
-            Card Game Hub v1.3.1
+            Card Game Hub v1.3.0
             - Signed release build (persistent keystore for seamless in-place future updates)
             - Official soft pastel Google Material 3 tonal palettes
             - Bold M3E display typography with Use default font toggle
             - Native Material 3 Sliders in custom color editor
             - Reorganized Settings: Customization (Design, Vibration, Animations), General (Sound effects, 7 languages without Russian), Data & Backup (.cghbackup export/restore + Clear match history), App (About & live LinearWavyProgressIndicator updater)
             - Smooth swatch selection morph animation in onboarding and always-available AMOLED black
-          files: Card-Game-Hub-v1.3.1.apk
+          files: Card-Game-Hub-v1.3.0.apk
           make_latest: 'true'
