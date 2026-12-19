@@ -3,6 +3,10 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -609,7 +613,7 @@ fun DesignCustomizationScreen(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -681,27 +685,33 @@ fun DesignCustomizationScreen(
 
         // 2. COLOR PALETTE (Pixel-style 3-tone circular swatches, always editable independently of theme mode)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SectionLabel(LocalAppStrings.current.colorsLabel)
-                TextButton(
-                    onClick = { HapticsUtil.click(dcsHaptics); onMonochromeChange(!monochrome) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    modifier = Modifier.height(28.dp),
-                ) {
-                    Text(
-                        text = if (monochrome) "Default ✓" else "Default",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (monochrome) FontWeight.Bold else FontWeight.Medium,
-                        color = if (monochrome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            AnimatedContent(
+            SectionLabel(LocalAppStrings.current.colorsLabel)
+  Spacer(Modifier.height(8.dp))
+  SegmentedListItem(
+      onClick = { HapticsUtil.click(dcsHaptics); onMonochromeChange(!monochrome) },
+      shapes = if (monochrome) ListItemDefaults.segmentedShapes(index = 0, count = 1)
+          else ListItemDefaults.segmentedShapes(index = 0, count = 2),
+      colors = itemColors,
+      leadingContent = {
+          AdaptiveIconBadge(
+              icon = Icons.Default.Palette,
+              containerColor = MaterialTheme.colorScheme.primaryContainer,
+              contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+          )
+      },
+      supportingContent = { Text(LocalAppStrings.current.useDefaultColorsSubtitle) },
+      trailingContent = {
+          Switch(checked = monochrome, onCheckedChange = null)
+      },
+      content = { Text(LocalAppStrings.current.useDefaultColors, fontWeight = FontWeight.Medium) },
+  )
+  Spacer(Modifier.height(8.dp))
+  AnimatedVisibility(
+      visible = !monochrome,
+      enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+      exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+  ) {
+  AnimatedContent(
                 targetState = showCustomEditor,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "paletteSection",
@@ -831,32 +841,8 @@ fun DesignCustomizationScreen(
                             }
                         }
 
-                        SegmentedListItem(
-                            onClick = { HapticsUtil.click(dcsHaptics); showCustomEditor = true },
-                            shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                            colors = itemColors,
-                            leadingContent = {
-                                AdaptiveIconBadge(
-                                    icon = Icons.Default.Tune,
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    if (currentCustom != null) "Custom colors active · Tap to edit"
-                                    else "Pick exact colors with visual sliders"
-                                )
-                            },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            content = { Text("Custom colors", fontWeight = FontWeight.Medium) },
-                        )
+                    }
+                
                     }
                 }
             }
@@ -881,11 +867,12 @@ fun DesignCustomizationScreen(
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     },
-                    supportingContent = { Text("Off uses the bold M3 Expressive display font") },
-                    trailingContent = {
-                        Switch(checked = useGoogleSansFlex, onCheckedChange = null)
-                    },
-                    content = { Text("Use default font", fontWeight = FontWeight.Medium) },
+                    supportingContent = { Text(LocalAppStrings.current.useDefaultFontSubtitle) },
+          trailingContent = {
+              val useDefaultFont = !useGoogleSansFlex
+              Switch(checked = useDefaultFont, onCheckedChange = null)
+          },
+          content = { Text(LocalAppStrings.current.useDefaultFont, fontWeight = FontWeight.Medium) },
                 )
 
                 SegmentedListItem(
@@ -1172,8 +1159,8 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     leadingContent = {
                         AdaptiveIconBadge(
                             icon = Icons.Default.Code,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     },
                     supportingContent = { Text("Source code & issue tracker") },
@@ -1676,7 +1663,7 @@ private fun AddPalettePlusTile(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SavedCustomPaletteTile(
     entry: SavedCustomPalette,
@@ -1686,6 +1673,18 @@ private fun SavedCustomPaletteTile(
     modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPressed) 8.dp else 18.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "savedPaletteCorner",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "savedPaletteScale",
+    )
     val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
         else MaterialTheme.colorScheme.surfaceContainerHigh
     val borderColor = if (selected) MaterialTheme.colorScheme.primary
@@ -1693,13 +1692,19 @@ private fun SavedCustomPaletteTile(
 
     Box(modifier = modifier) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(cornerRadius),
             color = bgColor,
             border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .clip(RoundedCornerShape(cornerRadius))
                 .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
                     onClick = onClick,
                     onLongClick = { menuExpanded = true },
                 ),
@@ -1769,7 +1774,7 @@ private fun SavedCustomPaletteTile(
             onDismissRequest = { menuExpanded = false },
         ) {
             DropdownMenuItem(
-                text = { Text("Delete") },
+                text = { Text(LocalAppStrings.current.deleteLabel) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Delete,

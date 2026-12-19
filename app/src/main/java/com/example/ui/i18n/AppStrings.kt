@@ -49,6 +49,11 @@ data class AppStrings(
     val onboardingStart: String,
     val statsTitle: String,
     val statsSubtitle: String,
+    val useDefaultColors: String = "Use default",
+    val useDefaultColorsSubtitle: String = "Dynamic wallpaper colors (Android 12+)",
+    val useDefaultFont: String = "Use default font",
+    val useDefaultFontSubtitle: String = "Use the built-in system sans-serif instead of Google Sans Flex",
+    val deleteLabel: String = "Delete",
 ) {
     companion object {
         val EN = AppStrings(
@@ -145,6 +150,11 @@ data class AppStrings(
             onboardingStart = "Почати гру",
             statsTitle = "Статистика",
             statsSubtitle = "Локальна історія матчів і результати",
+            useDefaultColors = "Стандартні кольори",
+            useDefaultColorsSubtitle = "Динамічні кольори шпалер (Android 12+)",
+            useDefaultFont = "Стандартний шрифт",
+            useDefaultFontSubtitle = "Використовувати системний шрифт замість Google Sans Flex",
+            deleteLabel = "Видалити",
         )
 
         val PL = AppStrings(

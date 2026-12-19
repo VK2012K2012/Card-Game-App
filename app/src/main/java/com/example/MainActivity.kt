@@ -65,6 +65,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -663,7 +664,15 @@ private fun ShortExpressiveNavigationBar(
                 label = "navIconScale_${item.name}",
             )
             ShortNavigationBarItem(
-                selected = selected,
+      selected = selected,
+      colors = ShortNavigationBarItemDefaults.colors(
+          selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+          selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
+          selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onSurface,
+          selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+          unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+      ),
                 onClick = {
                     com.example.ui.components.HapticsUtil.click(hapticContext)
                     onDestinationChange(item)
