@@ -324,9 +324,9 @@ class DurakEngineTest {
     }
 
     @Test
-    fun `classic remains a standard alias while transfer requires at least three players`() {
+    fun `classic remains a distinct 1v1 mode while transfer requires at least three players`() {
         assertEquals(
-            GameMode.PODKIDNOY,
+            GameMode.CLASSIC,
             com.example.durak.model.LocalMatchSetup(gameMode = GameMode.CLASSIC).normalized().gameMode,
         )
         val transferSetup = com.example.durak.model.LocalMatchSetup(gameMode = GameMode.PEREVODNOY).normalized()

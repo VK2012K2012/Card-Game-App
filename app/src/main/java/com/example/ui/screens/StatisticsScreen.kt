@@ -31,7 +31,6 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,9 +48,7 @@ fun StatisticsScreen(
     stats: GameStatsEntity,
     matchHistory: List<MatchHistoryEntity>,
 ) {
-    val winRate by computedStateOf {
-        if (stats.totalGamesPlayed == 0) 0 else stats.totalWins * 100 / stats.totalGamesPlayed
-    }
+    val winRate = if (stats.totalGamesPlayed == 0) 0 else stats.totalWins * 100 / stats.totalGamesPlayed
     val recentMatches = remember(matchHistory) { matchHistory.take(25) }
     val perGameCounts = remember(matchHistory) {
         matchHistory.groupingBy { it.gameType }.eachCount().entries.sortedByDescending { it.value }

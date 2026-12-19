@@ -3,14 +3,12 @@ package com.example.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,6 +48,12 @@ import androidx.compose.ui.unit.sp
 import com.example.durak.model.Card
 import com.example.ui.theme.TrumpGold
 
+private val CardOuterShape = RoundedCornerShape(16.dp)
+private val CardInnerFrameShape = RoundedCornerShape(12.dp)
+private val CardAmbientShadow = Color(0x29000000)
+private val CardSpotShadow = Color(0x38000000)
+private val TrumpStarTint = Color(0xFF3A2E00)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlayingCardView(
@@ -60,8 +65,13 @@ fun PlayingCardView(
     isSelectable: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
+    val interactive = onClick != null && isSelectable
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
+    val pressed by if (interactive) {
+        interactionSource.collectIsPressedAsState()
+    } else {
+        remember { androidx.compose.runtime.mutableStateOf(false) }
+    }
 
     val spatialDpSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     val spatialFloatSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
@@ -69,7 +79,7 @@ fun PlayingCardView(
     val lift by animateDpAsState(
         targetValue = when {
             isSelected -> 12.dp
-            pressed && isSelectable -> 5.dp
+            pressed -> 5.dp
             else -> 0.dp
         },
         animationSpec = spatialDpSpec,
@@ -77,7 +87,7 @@ fun PlayingCardView(
     )
     val scale by animateFloatAsState(
         targetValue = when {
-            pressed && isSelectable -> 0.93f
+            pressed -> 0.93f
             isSelected -> 1.06f
             else -> 1f
         },
@@ -87,20 +97,11 @@ fun PlayingCardView(
     val rotation by animateFloatAsState(
         targetValue = when {
             isSelected -> -2.0f
-            pressed && isSelectable -> 1.0f
+            pressed -> 1.0f
             else -> 0f
         },
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
         label = "cardRotation",
-    )
-    val elevationDp by animateDpAsState(
-        targetValue = when {
-            isSelected -> 10.dp
-            pressed && isSelectable -> 3.dp
-            else -> 2.dp
-        },
-        animationSpec = spatialDpSpec,
-        label = "cardShadow",
     )
     val flipRotation by animateFloatAsState(
         targetValue = if (card.isFaceUp) 0f else 180f,
@@ -109,7 +110,6 @@ fun PlayingCardView(
     )
     val showFace = flipRotation <= 90f
 
-    val shape = RoundedCornerShape(16.dp)
     val targetBorderColor = when {
         isSelected -> MaterialTheme.colorScheme.primary
         card.isTrump && showFace -> TrumpGold.copy(alpha = 0.85f)
@@ -120,11 +120,12 @@ fun PlayingCardView(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
         label = "cardBorderColor",
     )
-    val borderWidth by animateDpAsState(
-        targetValue = if (isSelected || (card.isTrump && showFace)) 2.dp else 1.dp,
-        animationSpec = spatialDpSpec,
-        label = "cardBorderWidth",
-    )
+    val borderWidth = if (isSelected || (card.isTrump && showFace)) 2.dp else 1.dp
+    val targetElevationDp = when {
+        isSelected -> 10.dp
+        pressed -> 3.dp
+        else -> 2.dp
+    }
 
     Card(
         modifier = modifier
@@ -136,20 +137,20 @@ fun PlayingCardView(
                 rotationZ = rotation
                 rotationY = flipRotation
                 cameraDistance = 12f * density
-                shadowElevation = elevationDp.toPx()
-                this.shape = shape
+                shadowElevation = targetElevationDp.toPx()
+                shape = CardOuterShape
                 clip = false
-                ambientShadowColor = Color.Black.copy(alpha = 0.16f)
-                spotShadowColor = Color.Black.copy(alpha = 0.22f)
+                ambientShadowColor = CardAmbientShadow
+                spotShadowColor = CardSpotShadow
             }
-            .clip(shape)
-            .border(borderWidth, borderColor, shape)
+            .clip(CardOuterShape)
+            .border(borderWidth, borderColor, CardOuterShape)
             .then(
-                if (onClick != null && isSelectable) {
+                if (interactive) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = onClick,
+                        onClick = onClick!!,
                     )
                 } else {
                     Modifier
@@ -163,7 +164,7 @@ fun PlayingCardView(
                 }
                 selected = isSelected
             },
-        shape = shape,
+        shape = CardOuterShape,
         colors = CardDefaults.cardColors(
             containerColor = if (showFace) {
                 MaterialTheme.colorScheme.surfaceContainerLowest
@@ -182,13 +183,21 @@ fun PlayingCardView(
                 CardBackGraphic(modifier = Modifier.fillMaxSize())
             }
         } else {
-            CardFaceGraphic(card = card, isSelected = isSelected)
+            CardFaceGraphic(card = card, width = width, isSelected = isSelected)
         }
     }
 }
 
+/**
+ * Optimized card face without BoxWithConstraints subcomposition overhead.
+ * Caches its vertical tonal wash inside drawWithCache.
+ */
 @Composable
-fun CardFaceGraphic(card: Card, isSelected: Boolean = false) {
+fun CardFaceGraphic(
+    card: Card,
+    width: Dp = 68.dp,
+    isSelected: Boolean = false,
+) {
     val suitColor = if (card.suit.isRed) {
         MaterialTheme.colorScheme.error
     } else {
@@ -199,32 +208,30 @@ fun CardFaceGraphic(card: Card, isSelected: Boolean = false) {
         card.isTrump -> TrumpGold.copy(alpha = 0.12f)
         else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.22f)
     }
+    val compact = width < 46.dp
+    val rankSp = (width.value * 0.21f).coerceIn(10f, 15f).sp
+    val miniSuitSp = (width.value * 0.15f).coerceIn(8f, 11f).sp
+    val centerSuitSp = (width.value * 0.36f).coerceIn(16f, 28f).sp
+    val badgeSize = if (compact) 11.dp else 15.dp
+    val starSize = if (compact) 7.dp else 9.dp
+    val medallionSize = if (compact) 24.dp else 34.dp
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(tintWash, Color.Transparent),
-                )
-            )
+            .drawWithCache {
+                val brush = Brush.verticalGradient(colors = listOf(tintWash, Color.Transparent))
+                onDrawBehind { drawRect(brush) }
+            }
             .padding(4.dp),
     ) {
-        val compact = maxWidth < 46.dp
-        val rankSp = (maxWidth.value * 0.21f).coerceIn(10f, 15f).sp
-        val miniSuitSp = (maxWidth.value * 0.15f).coerceIn(8f, 11f).sp
-        val centerSuitSp = (maxWidth.value * 0.36f).coerceIn(16f, 28f).sp
-        val badgeSize = if (compact) 11.dp else 15.dp
-        val starSize = if (compact) 7.dp else 9.dp
-
-        // Subtle Material 3 Expressive inner hairline frame
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .border(
                     width = 0.75.dp,
                     color = suitColor.copy(alpha = 0.10f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CardInnerFrameShape,
                 )
         )
 
@@ -265,17 +272,16 @@ fun CardFaceGraphic(card: Card, isSelected: Boolean = false) {
                 Icon(
                     imageVector = Icons.Default.Star,
                     contentDescription = "Trump",
-                    tint = Color(0xFF3A2E00),
+                    tint = TrumpStarTint,
                     modifier = Modifier.size(starSize),
                 )
             }
         }
 
-        // Expressive soft tonal medallion behind the center suit glyph
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(if (compact) 24.dp else 34.dp)
+                .size(medallionSize)
                 .clip(CircleShape)
                 .background(suitColor.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
@@ -315,47 +321,62 @@ fun CardFaceGraphic(card: Card, isSelected: Boolean = false) {
     }
 }
 
-/** Material 3 Expressive geometric card-back motif using tonal theme containers. */
+/**
+ * Material 3 Expressive geometric card-back motif using drawWithCache
+ * so brushes, strokes, and corner radii are allocated once per size change.
+ */
 @Composable
 fun CardBackGraphic(modifier: Modifier = Modifier) {
     val bgTop = MaterialTheme.colorScheme.primaryContainer
     val bgBottom = MaterialTheme.colorScheme.secondaryContainer
     val accent = MaterialTheme.colorScheme.primary
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        drawRect(brush = Brush.verticalGradient(listOf(bgTop, bgBottom)))
-        drawRoundRect(
-            color = accent.copy(alpha = 0.35f),
-            topLeft = Offset(w * 0.09f, h * 0.08f),
-            size = Size(w * 0.82f, h * 0.84f),
-            cornerRadius = CornerRadius(10f, 10f),
-            style = Stroke(width = 1.5f),
-        )
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val bgBrush = Brush.verticalGradient(listOf(bgTop, bgBottom))
+                val frameColor = accent.copy(alpha = 0.35f)
+                val stripeColor = accent.copy(alpha = 0.14f)
+                val medallionFill = accent.copy(alpha = 0.22f)
+                val medallionStroke = accent.copy(alpha = 0.55f)
+                val cornerRadius = CornerRadius(10f, 10f)
+                val frameTopLeft = Offset(w * 0.09f, h * 0.08f)
+                val frameSize = Size(w * 0.82f, h * 0.84f)
+                val center = Offset(w / 2f, h / 2f)
+                val outerStroke = Stroke(width = 1.5f)
+                val innerStroke = Stroke(width = 1.8f)
 
-        val step = 13f
-        var x = -h
-        while (x < w + h) {
-            drawLine(
-                color = accent.copy(alpha = 0.14f),
-                start = Offset(x, 0f),
-                end = Offset(x + h, h),
-                strokeWidth = 1f,
-            )
-            x += step
-        }
-
-        drawCircle(
-            color = accent.copy(alpha = 0.22f),
-            radius = w * 0.22f,
-            center = Offset(w / 2f, h / 2f),
-        )
-        drawCircle(
-            color = accent.copy(alpha = 0.55f),
-            radius = w * 0.15f,
-            center = Offset(w / 2f, h / 2f),
-            style = Stroke(width = 1.8f),
-        )
-    }
+                onDrawBehind {
+                    drawRect(brush = bgBrush)
+                    drawRoundRect(
+                        color = frameColor,
+                        topLeft = frameTopLeft,
+                        size = frameSize,
+                        cornerRadius = cornerRadius,
+                        style = outerStroke,
+                    )
+                    val step = 13f
+                    var x = -h
+                    while (x < w + h) {
+                        drawLine(
+                            color = stripeColor,
+                            start = Offset(x, 0f),
+                            end = Offset(x + h, h),
+                            strokeWidth = 1f,
+                        )
+                        x += step
+                    }
+                    drawCircle(color = medallionFill, radius = w * 0.22f, center = center)
+                    drawCircle(
+                        color = medallionStroke,
+                        radius = w * 0.15f,
+                        center = center,
+                        style = innerStroke,
+                    )
+                }
+            }
+    )
 }

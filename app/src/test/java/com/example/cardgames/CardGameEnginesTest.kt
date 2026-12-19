@@ -12,7 +12,17 @@ class CardGameEnginesTest {
     @Test
     fun playCatalogContainsEveryRunnableGameAndExcludesPlannedGames() {
         assertEquals(
-            listOf(CardGameId.DURAK, CardGameId.CRAZY_EIGHTS, CardGameId.WAR, CardGameId.GO_FISH, CardGameId.BLACKJACK),
+            listOf(
+                CardGameId.DURAK,
+                CardGameId.CRAZY_EIGHTS,
+                CardGameId.WAR,
+                CardGameId.GO_FISH,
+                CardGameId.BLACKJACK,
+                CardGameId.HEARTS,
+                CardGameId.SPADES,
+                CardGameId.SOLITAIRE,
+                CardGameId.LAST_CARD,
+            ),
             CardGameCatalog.playable,
         )
         assertTrue(CardGameCatalog.playable.all { it.status != GameAvailability.PLANNED })

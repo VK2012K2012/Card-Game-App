@@ -13,6 +13,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.example.ui.theme.ThemePreferences
+import com.example.ui.theme.SavedCustomPalette
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,7 +78,9 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -89,6 +99,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -132,11 +143,13 @@ fun SettingsCustomizerScreen(
     themeSummary: String,
     onOpenDesign: () -> Unit,
     onOpenAbout: () -> Unit,
+    onLanguageChange: (String) -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember(ctx) { ctx.getSharedPreferences("appearance_prefs", android.content.Context.MODE_PRIVATE) }
+    val hapticContext = LocalContext.current
     val itemColors = ListItemDefaults.colors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
@@ -429,13 +442,10 @@ fun SettingsCustomizerScreen(
                             onClick = {
                                 selectedLang = tag
                                 com.example.ui.theme.ThemePreferences.writeLanguage(prefs, tag)
+                                onLanguageChange(tag)
                                 HapticsUtil.click(ctx)
                                 val locale = if (tag.isBlank()) java.util.Locale.getDefault() else java.util.Locale.forLanguageTag(tag)
                                 java.util.Locale.setDefault(locale)
-                                val config = android.content.res.Configuration(ctx.resources.configuration)
-                                config.setLocale(locale)
-                                @Suppress("DEPRECATION")
-                                ctx.resources.updateConfiguration(config, ctx.resources.displayMetrics)
                             },
                             shapes = ListItemDefaults.segmentedShapes(index = index, count = languages.size),
                             colors = ListItemDefaults.colors(
@@ -559,6 +569,9 @@ fun DesignCustomizationScreen(
     onGoogleSansFlexChange: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
+    val dcsHaptics = LocalContext.current
+    val dcsPrefs = remember(dcsHaptics) { dcsHaptics.getSharedPreferences("appearance_prefs", android.content.Context.MODE_PRIVATE) }
+    var savedCustomPalettes by remember { mutableStateOf(ThemePreferences.readSavedCustomPalettes(dcsPrefs)) }
     var showCustomEditor by remember { mutableStateOf(false) }
     val itemColors = ListItemDefaults.colors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -675,7 +688,7 @@ fun DesignCustomizationScreen(
             ) {
                 SectionLabel(LocalAppStrings.current.colorsLabel)
                 TextButton(
-                    onClick = { onMonochromeChange(!monochrome) },
+                    onClick = { HapticsUtil.click(dcsHaptics); onMonochromeChange(!monochrome) },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                     modifier = Modifier.height(28.dp),
                 ) {
@@ -731,6 +744,7 @@ fun DesignCustomizationScreen(
                                     tertiary = currentPalette.tertiarySeed,
                                 ),
                                 onApply = { custom ->
+                                    savedCustomPalettes = ThemePreferences.addSavedCustomPalette(dcsPrefs, custom)
                                     onCustomApply(custom)
                                     showCustomEditor = false
                                 },
@@ -748,7 +762,9 @@ fun DesignCustomizationScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier
+                                    .padding(14.dp)
+                                    .graphicsLayer { alpha = if (monochrome) 0.45f else 1f },
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 PaletteCatalog.featured.chunked(4).forEach { rowItems ->
@@ -757,13 +773,55 @@ fun DesignCustomizationScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         rowItems.forEach { option ->
-                                            val selected = currentCustom == null && currentPalette.id == option.id
+                                            val selected = !monochrome && currentCustom == null && currentPalette.id == option.id
                                             PixelPaletteSwatchTile(
                                                 option = option,
                                                 selected = selected,
-                                                onClick = { if (monochrome) onMonochromeChange(false); onPaletteChange(option) },
+                                                onClick = { HapticsUtil.click(dcsHaptics); if (monochrome) onMonochromeChange(false); onPaletteChange(option) },
                                                 modifier = Modifier.weight(1f),
                                             )
+                                        }
+                                        repeat(4 - rowItems.size) {
+                                            Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                                // Saved custom palettes + native '+' add button (long-press any saved palette to delete)
+                                val customRowItems = savedCustomPalettes.map<SavedCustomPalette, SavedCustomPalette?> { it } + listOf(null)
+                                customRowItems.chunked(4).forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        rowItems.forEach { entry ->
+                                            if (entry == null) {
+                                                AddPalettePlusTile(
+                                                    onClick = {
+                                                        HapticsUtil.click(dcsHaptics)
+                                                        showCustomEditor = true
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            } else {
+                                                val isSelected = !monochrome &&
+                                                    currentCustom?.primary == entry.palette.primary &&
+                                                    currentCustom.secondary == entry.palette.secondary &&
+                                                    currentCustom.tertiary == entry.palette.tertiary
+                                                SavedCustomPaletteTile(
+                                                    entry = entry,
+                                                    selected = isSelected,
+                                                    onClick = {
+                                                        HapticsUtil.click(dcsHaptics)
+                                                        if (monochrome) onMonochromeChange(false)
+                                                        onCustomApply(entry.palette)
+                                                    },
+                                                    onDelete = {
+                                                        HapticsUtil.click(dcsHaptics)
+                                                        savedCustomPalettes = ThemePreferences.deleteSavedCustomPalette(dcsPrefs, entry.id)
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
                                         }
                                         repeat(4 - rowItems.size) {
                                             Spacer(Modifier.weight(1f))
@@ -774,7 +832,7 @@ fun DesignCustomizationScreen(
                         }
 
                         SegmentedListItem(
-                            onClick = { showCustomEditor = true },
+                            onClick = { HapticsUtil.click(dcsHaptics); showCustomEditor = true },
                             shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
                             colors = itemColors,
                             leadingContent = {
@@ -1012,7 +1070,10 @@ fun AboutAppScreen(onBack: () -> Unit) {
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Button(onClick = {
+                                    Button(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                        HapticsUtil.click(context)
                                         updateStatus = UpdateStatus.Downloading(st.version, 0L, st.release.apk.size)
                                         scope.launch {
                                             runCatching {
@@ -1487,15 +1548,19 @@ private fun CustomSettingsPaletteEditor(
             },
         )
 
+        val applyHapticCtx = LocalContext.current
         Button(
-            onClick = { onApply(CustomPalette(primary, secondary, tertiary)) },
+            onClick = {
+                HapticsUtil.click(applyHapticCtx)
+                onApply(CustomPalette(primary, secondary, tertiary))
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(min = 120.dp)
                 .height(50.dp),
-            shape = CircleShape,
+            shapes = ButtonDefaults.shapes(),
         ) {
-            Text("Apply custom palette", fontWeight = FontWeight.SemiBold)
+            Text(LocalAppStrings.current.applyCustomPalette, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -1529,8 +1594,12 @@ private fun ColorGradientSlider(
             )
         }
         // Native Material 3 Expressive Slider with the gradient integrated directly onto the track
-        val sliderState = remember(thumbColor) {
-            androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f))
+        val sliderState = remember(thumbColor) { androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f)) }
+        LaunchedEffect(fraction) {
+            val clamped = fraction.coerceIn(0f, 1f)
+            if (kotlin.math.abs(sliderState.value - clamped) > 0.002f) {
+                sliderState.value = clamped
+            }
         }
         val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         Slider(
@@ -1557,5 +1626,162 @@ private fun ColorGradientSlider(
                 )
             },
         )
+    }
+}
+
+@Composable
+private fun AddPalettePlusTile(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+        ),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add custom palette",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Text(
+                text = "Add",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SavedCustomPaletteTile(
+    entry: SavedCustomPalette,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+        else MaterialTheme.colorScheme.surfaceContainerHigh
+    val borderColor = if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+
+    Box(modifier = modifier) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = bgColor,
+            border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { menuExpanded = true },
+                ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.size(44.dp)) {
+                        drawArc(
+                            color = entry.palette.primary,
+                            startAngle = 180f,
+                            sweepAngle = 180f,
+                            useCenter = true,
+                        )
+                        drawArc(
+                            color = entry.palette.secondary,
+                            startAngle = 90f,
+                            sweepAngle = 90f,
+                            useCenter = true,
+                        )
+                        drawArc(
+                            color = entry.palette.tertiary,
+                            startAngle = 0f,
+                            sweepAngle = 90f,
+                            useCenter = true,
+                        )
+                    }
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = entry.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Delete") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onDelete()
+                },
+            )
+        }
     }
 }

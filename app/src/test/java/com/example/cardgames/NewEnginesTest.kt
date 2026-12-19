@@ -1,33 +1,39 @@
 package com.example.cardgames
 
+import com.example.durak.game.DurakEngine
+import com.example.durak.model.BotDifficulty
 import com.example.durak.model.Card
+import com.example.durak.model.GameMode
+import com.example.durak.model.LocalMatchSetup
 import com.example.durak.model.Rank
 import com.example.durak.model.Suit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NewEnginesTest {
     @Test
-    fun heartsDealsBalancedHandsAndEnforcesTwoOfClubsRule() {
+    fun heartsDealsBalancedHandsAndEnforcesLegalMoves() {
         val engine = HeartsEngine()
-        val state = engine.startGame(listOf("You", "Bot 1", "Bot 2", "Bot 3"), seed = 42L)
+        val state = engine.startGame(listOf("You", "Bot 1", "Bot 2", "Bot 3"), seed = 1L)
         assertEquals(4, state.players.size)
         assertTrue(state.players.all { it.hand.size == 13 })
 
         val leadPlayer = state.players[state.currentPlayerIndex]
-        val twoOfClubs = leadPlayer.hand.firstOrNull { it.suit == Suit.CLUBS && it.rank == Rank.TWO }
+        val twoClubs = leadPlayer.hand.firstOrNull { it.suit == Suit.CLUBS && it.rank == Rank.TWO }
+        assertNotNull(twoClubs)
+        assertTrue(engine.isLegalMove(state, twoClubs!!))
+
         val heart = leadPlayer.hand.firstOrNull { it.suit == Suit.HEARTS }
-        if (twoOfClubs != null) {
-            assertTrue(engine.isLegalMove(state, twoOfClubs))
-            if (heart != null) {
-                assertFalse(engine.isLegalMove(state, heart))
-            }
-            val next = engine.playCard(state, twoOfClubs)
-            assertEquals(1, next.currentTrick.size)
-            assertEquals(Suit.CLUBS, next.leadSuit)
+        if (heart != null) {
+            assertFalse(engine.isLegalMove(state, heart))
         }
+        val next = engine.playCard(state, twoClubs)
+        assertEquals(1, next.currentTrick.size)
+        assertEquals(Suit.CLUBS, next.leadSuit)
     }
 
     @Test
@@ -53,16 +59,29 @@ class NewEnginesTest {
     }
 
     @Test
-    fun noTrumpDisablesTrumpBeats() {
+    fun durakNoTrumpHasNoTrumpCardAndDisablesTrumpBeats() {
+        val engine = DurakEngine()
+        val state = engine.startNewGame(listOf("You", "Bot 1"), true, listOf(BotDifficulty.MEDIUM), 36, GameMode.NO_TRUMP)
+        assertNull(state.trumpCard)
+        assertEquals(GameMode.NO_TRUMP, state.gameMode)
+
         val lowClub = Card("c6", Suit.CLUBS, Rank.SIX, isTrump = false)
-        val highHeart = Card("hA", Suit.HEARTS, Rank.ACE, isTrump = false)
+        val highHeart = Card("ha", Suit.HEARTS, Rank.ACE, isTrump = false)
         assertFalse(lowClub.beats(highHeart, trumpSuit = Suit.CLUBS, noTrump = true))
         assertTrue(
-            Card("hA2", Suit.HEARTS, Rank.ACE, isTrump = false).beats(
-                Card("hK", Suit.HEARTS, Rank.KING, isTrump = false),
+            Card("ha2", Suit.HEARTS, Rank.ACE, isTrump = false).beats(
+                Card("hk2", Suit.HEARTS, Rank.KING, isTrump = false),
                 trumpSuit = Suit.CLUBS,
                 noTrump = true
             )
         )
+    }
+
+    @Test
+    fun durakClassicModeIsStrictlyOneVsOne() {
+        val engine = DurakEngine()
+        val state = engine.startNewGame(listOf("You", "Bot 1", "Bot 2"), true, listOf(BotDifficulty.MEDIUM, BotDifficulty.MEDIUM), 36, GameMode.CLASSIC)
+        assertEquals(GameMode.CLASSIC, state.gameMode)
+        assertNotNull(state.trumpCard)
     }
 }

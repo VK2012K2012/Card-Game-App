@@ -2,48 +2,63 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.togetherWith
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexDirection
 import androidx.compose.foundation.layout.FlexJustifyContent
 import androidx.compose.foundation.layout.FlexWrap
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import com.example.ui.components.HapticsUtil
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.cardgames.BlackjackEngine
 import com.example.cardgames.BlackjackStatus
 import com.example.cardgames.CardGameId
@@ -58,7 +73,9 @@ import com.example.cardgames.WarEngine
 import com.example.durak.model.Card
 import com.example.durak.model.Rank
 import com.example.durak.model.Suit
+import com.example.ui.components.CardBackGraphic
 import com.example.ui.components.ExpressiveBackButton
+import com.example.ui.components.HapticsUtil
 import com.example.ui.components.PlayingCardView
 import com.example.ui.components.TableChoiceChip
 import com.example.ui.components.TableFeltBackground
@@ -68,6 +85,17 @@ import com.example.ui.components.tableAccentTextColor
 import com.example.ui.components.tablePrimaryTextColor
 import com.example.ui.components.tableSecondaryTextColor
 import com.example.ui.theme.ExpressiveCorners
+import kotlinx.coroutines.delay
+
+private val PillShape = RoundedCornerShape(999.dp)
+private val StatusPillShape = RoundedCornerShape(16.dp)
+private val SlotShape = RoundedCornerShape(12.dp)
+
+private data class OpponentSeat(
+    val name: String,
+    val stat: String,
+    val isActive: Boolean = false,
+)
 
 @Composable
 fun CardGameSessionScreen(
@@ -75,7 +103,7 @@ fun CardGameSessionScreen(
     playerCount: Int,
     onBack: () -> Unit,
 ) {
-    val names = remember(playerCount) { listOf("You") + (2..playerCount).map { "Player $it" } }
+    val names = remember(playerCount) { listOf("You") + (2..playerCount).map { "Bot ${it - 1}" } }
     when (gameId) {
         CardGameId.CRAZY_EIGHTS -> CrazyEightsSession(names, onBack)
         CardGameId.WAR -> WarSession(names, onBack)
@@ -86,7 +114,7 @@ fun CardGameSessionScreen(
         CardGameId.SOLITAIRE -> SolitaireSession(onBack)
         CardGameId.LAST_CARD -> LastCardSession(names, onBack)
         else -> TableFeltBackground(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(24.dp)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp)) {
                 ExpressiveBackButton(onClick = onBack, contentDescription = "Back")
             }
         }
@@ -117,8 +145,8 @@ private fun SessionHeader(title: String, subtitle: String, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                shape = PillShape,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
             ) {
                 Text(
                     text = title.uppercase(),
@@ -134,12 +162,70 @@ private fun SessionHeader(title: String, subtitle: String, onBack: () -> Unit) {
                 color = tablePrimaryTextColor(),
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
-/** Shared Material 3 Expressive table surface with crisp hairline border and balanced spacing. */
+/** Zone 1 opponent pill strip matching the 3-zone portrait card table layout. */
+@Composable
+private fun OpponentStrip(
+    seats: List<OpponentSeat>,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        seats.forEach { seat ->
+            val containerColor = if (seat.isActive) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+            }
+            val contentColor = if (seat.isActive) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+            Surface(
+                modifier = Modifier.weight(1f, fill = false),
+                shape = MaterialTheme.shapes.medium,
+                color = containerColor,
+                border = if (seat.isActive) {
+                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                } else {
+                    BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                },
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = seat.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = contentColor,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = seat.stat,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor.copy(alpha = 0.8f),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Zone 2 shared Material 3 Expressive table surface with crisp hairline border. */
 @Composable
 private fun SessionTable(
     modifier: Modifier = Modifier,
@@ -162,6 +248,7 @@ private fun SessionTable(
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             content = content,
         )
     }
@@ -174,7 +261,7 @@ private fun StatusLine(message: String) {
     val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = StatusPillShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
         border = BorderStroke(
             width = 0.75.dp,
@@ -197,14 +284,132 @@ private fun StatusLine(message: String) {
     }
 }
 
+/** Zone 3 thumb-reachable player hand tray with clipped scrolling row. */
 @Composable
-private fun WinnerDialog(text: String, onBack: () -> Unit) {
+private fun HandTrayForGame(
+    title: String,
+    cardCount: Int,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 3.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp, bottom = 12.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = PillShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(
+                        text = "$cardCount cards",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tableAccentTextColor(),
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            content()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun WinnerDialog(text: String, onPlayAgain: (() -> Unit)? = null, onBack: () -> Unit) {
     AlertDialog(
         onDismissRequest = {},
         title = { Text("Match complete", fontWeight = FontWeight.ExtraBold) },
         text = { Text(text) },
-        confirmButton = { Button(onClick = onBack) { Text("Back to library") } }
+        dismissButton = if (onPlayAgain != null) {
+            {
+                Button(
+                    onClick = onBack,
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) { Text("Library") }
+            }
+        } else null,
+        confirmButton = {
+            Button(
+                onClick = onPlayAgain ?: onBack,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(if (onPlayAgain != null) "Play again" else "Back to library") }
+        },
     )
+}
+
+@Composable
+private fun SuitPickerDialog(
+    title: String = "Choose a suit",
+    selectedSuit: Suit? = null,
+    onPick: (Suit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.ExtraBold) },
+        text = {
+            FlexBox(
+                config = {
+                    direction(FlexDirection.Row)
+                    wrap(FlexWrap.Wrap)
+                    justifyContent(FlexJustifyContent.Center)
+                    gap(8.dp)
+                }
+            ) {
+                Suit.entries.forEach { suit ->
+                    TableChoiceChip(
+                        title = "${suit.symbol} ${suit.suitName}",
+                        selected = selectedSuit == suit,
+                        onClick = { onPick(suit) },
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+private fun ActiveSuitBadge(suit: Suit) {
+    val tint = if (suit.isRed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(suit.symbol, fontSize = 22.sp, color = tint)
+            Column {
+                Text("Active suit", style = MaterialTheme.typography.labelSmall, color = tableSecondaryTextColor())
+                Text(suit.suitName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = tint)
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -214,25 +419,47 @@ private fun WinnerDialog(text: String, onBack: () -> Unit) {
 @Composable
 private fun CrazyEightsSession(names: List<String>, onBack: () -> Unit) {
     val engine = remember { CrazyEightsEngine() }
-    var state by remember { mutableStateOf(engine.startGame(names)) }
+    var state by remember(names) { mutableStateOf(engine.startGame(names)) }
     var suitPickerFor by remember { mutableStateOf<Card?>(null) }
     val player = state.players[state.currentPlayerIndex]
 
     TableFeltBackground(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             SessionHeader("Crazy Eights", "${player.name}'s turn", onBack)
+            if (state.players.size > 1) {
+                OpponentStrip(
+                    seats = state.players.mapIndexed { idx, p ->
+                        OpponentSeat(p.name, "${p.hand.size} cards", idx == state.currentPlayerIndex)
+                    },
+                )
+            }
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SessionTable {
                     StatusLine(state.message)
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Top card", style = MaterialTheme.typography.labelMedium, color = tableSecondaryTextColor())
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Deck (${state.drawPile.size})", style = MaterialTheme.typography.labelSmall, color = tableSecondaryTextColor())
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 58.dp, height = 86.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(enabled = !state.isGameOver) { state = engine.drawCard(state) },
+                            ) {
+                                CardBackGraphic(Modifier.fillMaxSize())
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Discard", style = MaterialTheme.typography.labelSmall, color = tableSecondaryTextColor())
                             AnimatedContent(
                                 targetState = state.topCard,
                                 transitionSpec = {
@@ -244,22 +471,16 @@ private fun CrazyEightsSession(names: List<String>, onBack: () -> Unit) {
                                 PlayingCardView(card = topCard, width = 68.dp, height = 100.dp, isSelectable = false)
                             }
                         }
-                        Column {
-                            Text("Active suit", style = MaterialTheme.typography.labelMedium, color = tableSecondaryTextColor())
-                            Text(
-                                "${state.activeSuit.symbol} ${state.activeSuit.suitName}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        ActiveSuitBadge(state.activeSuit)
                     }
                 }
             }
-            HandTrayForGame(
-                title = "${player.name.uppercase()}'S HAND",
-                cardCount = player.hand.size
-            ) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HandTrayForGame(title = "${player.name.uppercase()}'S HAND", cardCount = player.hand.size) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().clipToBounds(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     items(player.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
                         PlayingCardView(
                             card = card,
@@ -270,25 +491,25 @@ private fun CrazyEightsSession(names: List<String>, onBack: () -> Unit) {
                             onClick = {
                                 if (card.rank == Rank.EIGHT) suitPickerFor = card
                                 else state = engine.playCard(state, card)
-                            }
+                            },
                         )
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     TableOutlinedAction(
                         title = "Draw",
                         enabled = !state.isGameOver,
                         modifier = Modifier.weight(1f),
-                        onClick = { state = engine.drawCard(state) }
+                        onClick = { state = engine.drawCard(state) },
                     )
                     TableOutlinedAction(
                         title = "Pass",
                         enabled = !state.isGameOver,
                         modifier = Modifier.weight(1f),
-                        onClick = { state = engine.pass(state) }
+                        onClick = { state = engine.pass(state) },
                     )
                 }
             }
@@ -300,30 +521,18 @@ private fun CrazyEightsSession(names: List<String>, onBack: () -> Unit) {
                     state = engine.playCard(state, card, suit)
                     suitPickerFor = null
                 },
-                onDismiss = { suitPickerFor = null }
+                onDismiss = { suitPickerFor = null },
             )
         }
 
         if (state.isGameOver) {
-            WinnerDialog("${state.players[state.winnerIndex!!].name} wins Crazy Eights.", onBack)
+            WinnerDialog(
+                text = "${state.players[state.winnerIndex!!].name} wins Crazy Eights.",
+                onPlayAgain = { state = engine.startGame(names) },
+                onBack = onBack,
+            )
         }
     }
-}
-
-@Composable
-private fun SuitPickerDialog(onPick: (Suit) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Choose a suit", fontWeight = FontWeight.ExtraBold) },
-        text = {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Suit.entries.forEach { suit ->
-                    TableChoiceChip(title = suit.symbol, selected = false, onClick = { onPick(suit) })
-                }
-            }
-        },
-        confirmButton = {}
-    )
 }
 
 // ---------------------------------------------------------------------
@@ -333,17 +542,23 @@ private fun SuitPickerDialog(onPick: (Suit) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun WarSession(names: List<String>, onBack: () -> Unit) {
     val engine = remember { WarEngine() }
-    var state by remember { mutableStateOf(engine.startGame(names)) }
+    var state by remember(names) { mutableStateOf(engine.startGame(names)) }
 
     TableFeltBackground(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             SessionHeader("War", "Round ${state.round}", onBack)
+            OpponentStrip(
+                seats = state.players.map { p ->
+                    OpponentSeat(p.name, "${p.cards.size} cards", false)
+                },
+            )
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SessionTable {
                     StatusLine(state.message)
@@ -352,30 +567,36 @@ private fun WarSession(names: List<String>, onBack: () -> Unit) {
                         enter = slideInVertically { it / 4 } + scaleIn(initialScale = 0.9f) + fadeIn(),
                         exit = scaleOut(targetScale = 0.9f) + fadeOut(),
                     ) {
-                        Column {
-                            Text("Last battle", style = MaterialTheme.typography.labelMedium, color = tableSecondaryTextColor())
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(state.battleCards, key = { it.id }) { card ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Battlefield", style = MaterialTheme.typography.labelMedium, color = tableSecondaryTextColor())
+                            LazyRow(
+                                modifier = Modifier.clipToBounds(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(state.battleCards, key = { it.id }, contentType = { "playingCard" }) { card ->
                                     PlayingCardView(
                                         card = card,
                                         modifier = Modifier.animateItem(),
-                                        width = 48.dp,
-                                        height = 70.dp,
+                                        width = 58.dp,
+                                        height = 84.dp,
                                         isSelectable = false,
                                     )
                                 }
                             }
                         }
                     }
-                }
-                Spacer(Modifier.padding(top = 4.dp))
-                state.players.forEach { p ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                        Text("${p.cards.size} cards", style = MaterialTheme.typography.bodyMedium, color = tableSecondaryTextColor())
+                    if (state.battleCards.isEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(58.dp, 84.dp).clip(RoundedCornerShape(14.dp))) {
+                                CardBackGraphic(Modifier.fillMaxSize())
+                            }
+                            Box(Modifier.size(58.dp, 84.dp).clip(RoundedCornerShape(14.dp))) {
+                                CardBackGraphic(Modifier.fillMaxSize())
+                            }
+                        }
                     }
                 }
             }
@@ -383,13 +604,17 @@ private fun WarSession(names: List<String>, onBack: () -> Unit) {
                 TableFilledAction(
                     title = "Reveal battle",
                     enabled = !state.isGameOver,
-                    onClick = { state = engine.playBattle(state) }
+                    onClick = { state = engine.playBattle(state) },
                 )
             }
         }
 
         if (state.isGameOver) {
-            WinnerDialog("${state.players[state.winnerIndex!!].name} wins the war.", onBack)
+            WinnerDialog(
+                text = "${state.players[state.winnerIndex!!].name} wins the war.",
+                onPlayAgain = { state = engine.startGame(names) },
+                onBack = onBack,
+            )
         }
     }
 }
@@ -401,78 +626,79 @@ private fun WarSession(names: List<String>, onBack: () -> Unit) {
 @Composable
 private fun GoFishSession(names: List<String>, onBack: () -> Unit) {
     val engine = remember { GoFishEngine() }
-    var state by remember { mutableStateOf(engine.startGame(names)) }
+    var state by remember(names) { mutableStateOf(engine.startGame(names)) }
     var selectedRank by remember { mutableStateOf<Rank?>(null) }
     var selectedTarget by remember { mutableStateOf<Int?>(null) }
     val currentPlayer = state.players[state.currentPlayerIndex]
 
     TableFeltBackground(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            SessionHeader("Go Fish", "${currentPlayer.name}'s turn", onBack)
+            SessionHeader("Go Fish", "${currentPlayer.name}'s turn · Pond ${state.drawPile.size}", onBack)
+            OpponentStrip(
+                seats = state.players.mapIndexed { idx, p ->
+                    OpponentSeat(p.name, "${p.hand.size}c · ${p.books} books", idx == state.currentPlayerIndex)
+                },
+            )
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SessionTable {
                     StatusLine(state.message)
-                    state.players.forEachIndexed { index, p ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                            Text(
-                                "${p.hand.size} cards · ${p.books} books",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = tableSecondaryTextColor()
+                    Text("1. Pick a rank you hold", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    FlexBox(
+                        config = {
+                            direction(FlexDirection.Row)
+                            wrap(FlexWrap.Wrap)
+                            justifyContent(FlexJustifyContent.Center)
+                            gap(8.dp)
+                        }
+                    ) {
+                        currentPlayer.hand.map { it.rank }.distinct().sortedBy { it.value }.forEach { rank ->
+                            TableChoiceChip(
+                                title = rank.label,
+                                selected = selectedRank == rank,
+                                onClick = { selectedRank = rank },
                             )
                         }
                     }
-                }
-                Spacer(Modifier.padding(top = 8.dp))
-                Text("Choose a rank you hold", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                FlexBox(
-                    modifier = Modifier.padding(top = 6.dp),
-                    config = {
-                        direction(FlexDirection.Row)
-                        wrap(FlexWrap.Wrap)
-                        justifyContent(FlexJustifyContent.Center)
-                        gap(8.dp)
-                    }
-                ) {
-                    currentPlayer.hand.map { it.rank }.distinct().forEach { rank ->
-                        TableChoiceChip(title = rank.label, selected = selectedRank == rank, onClick = { selectedRank = rank })
-                    }
-                }
-                Spacer(Modifier.padding(top = 8.dp))
-                Text("Choose a player to ask", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                FlexBox(
-                    modifier = Modifier.padding(top = 6.dp),
-                    config = {
-                        direction(FlexDirection.Row)
-                        wrap(FlexWrap.Wrap)
-                        justifyContent(FlexJustifyContent.Center)
-                        gap(8.dp)
-                    }
-                ) {
-                    state.players.indices.filter { it != state.currentPlayerIndex }.forEach { index ->
-                        TableChoiceChip(
-                            title = state.players[index].name,
-                            selected = selectedTarget == index,
-                            onClick = { selectedTarget = index }
-                        )
+                    Text("2. Pick a player to ask", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    FlexBox(
+                        config = {
+                            direction(FlexDirection.Row)
+                            wrap(FlexWrap.Wrap)
+                            justifyContent(FlexJustifyContent.Center)
+                            gap(8.dp)
+                        }
+                    ) {
+                        state.players.indices.filter { it != state.currentPlayerIndex }.forEach { index ->
+                            TableChoiceChip(
+                                title = state.players[index].name,
+                                selected = selectedTarget == index,
+                                onClick = { selectedTarget = index },
+                            )
+                        }
                     }
                 }
             }
             Column(Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding()) {
                 TableFilledAction(
-                    title = "Ask",
+                    title = if (selectedRank != null && selectedTarget != null) {
+                        "Ask ${state.players[selectedTarget!!].name} for ${selectedRank!!.label}s"
+                    } else {
+                        "Select rank and player"
+                    },
                     enabled = selectedRank != null && selectedTarget != null && !state.isGameOver,
                     onClick = {
                         state = engine.ask(state, selectedTarget!!, selectedRank!!)
                         selectedRank = null
                         selectedTarget = null
-                    }
+                    },
                 )
             }
         }
@@ -483,7 +709,11 @@ private fun GoFishSession(names: List<String>, onBack: () -> Unit) {
             } else {
                 "${state.players[state.winnerIndex!!].name} wins with ${state.players[state.winnerIndex!!].books} books."
             }
-            WinnerDialog(text, onBack)
+            WinnerDialog(
+                text = text,
+                onPlayAgain = { state = engine.startGame(names) },
+                onBack = onBack,
+            )
         }
     }
 }
@@ -495,66 +725,112 @@ private fun GoFishSession(names: List<String>, onBack: () -> Unit) {
 @Composable
 private fun BlackjackSession(names: List<String>, onBack: () -> Unit) {
     val engine = remember { BlackjackEngine() }
-    var state by remember { mutableStateOf(engine.startGame(names)) }
+    var state by remember(names) { mutableStateOf(engine.startGame(names)) }
     val player = state.players[state.currentPlayerIndex.coerceIn(0, state.players.lastIndex)]
+    val visibleDealerCards = state.dealerHand.filter { it.isFaceUp }
+    val dealerScoreLabel = if (state.dealerTurn || state.isGameOver) {
+        "${GameDeck.handValue(state.dealerHand)}"
+    } else {
+        "${GameDeck.handValue(visibleDealerCards)}+"
+    }
 
     TableFeltBackground(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             SessionHeader("Blackjack", if (state.dealerTurn) "Dealer's turn" else "${player.name}'s turn", onBack)
+            if (state.players.size > 1) {
+                OpponentStrip(
+                    seats = state.players.mapIndexed { idx, p ->
+                        OpponentSeat(
+                            p.name,
+                            "${GameDeck.handValue(p.hand)} · ${p.status.label()}",
+                            !state.dealerTurn && idx == state.currentPlayerIndex,
+                        )
+                    },
+                )
+            }
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SessionTable {
-                    Text("Dealer", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(state.dealerHand, key = { it.id }) { card ->
-                            PlayingCardView(card = card, width = 56.dp, height = 82.dp, isSelectable = false)
-                        }
+                    Surface(shape = PillShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(
+                            text = "DEALER · $dealerScoreLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
                     }
-                    Spacer(Modifier.padding(top = 4.dp))
-                    Text(
-                        "${player.name} · ${GameDeck.handValue(player.hand)}",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(player.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
-                            PlayingCardView(card = card, width = 56.dp, height = 82.dp, isSelectable = false)
+                    LazyRow(
+                        modifier = Modifier.clipToBounds(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(state.dealerHand, key = { it.id }, contentType = { "playingCard" }) { card ->
+                            PlayingCardView(card = card, width = 60.dp, height = 88.dp, isSelectable = false)
                         }
                     }
                     StatusLine(state.message)
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    TableOutlinedAction(
-                        title = "Hit",
-                        enabled = !state.dealerTurn && !state.isGameOver,
-                        modifier = Modifier.weight(1f),
-                        onClick = { state = engine.hit(state) }
-                    )
-                    TableOutlinedAction(
-                        title = "Stand",
-                        enabled = !state.dealerTurn && !state.isGameOver,
-                        modifier = Modifier.weight(1f),
-                        onClick = { state = engine.stand(state) }
-                    )
+            HandTrayForGame(
+                title = "${player.name.uppercase()} · ${GameDeck.handValue(player.hand)}",
+                cardCount = player.hand.size,
+            ) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().clipToBounds(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(player.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
+                        PlayingCardView(
+                            card = card,
+                            modifier = Modifier.animateItem(),
+                            width = 62.dp,
+                            height = 90.dp,
+                            isSelectable = false,
+                        )
+                    }
                 }
-                Spacer(Modifier.padding(top = 10.dp))
-                TableFilledAction(
-                    title = "Dealer plays",
-                    enabled = state.dealerTurn && !state.isGameOver,
-                    onClick = { state = engine.playDealer(state) }
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                ) {
+                    if (state.dealerTurn) {
+                        TableFilledAction(
+                            title = "Dealer plays",
+                            enabled = !state.isGameOver,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { state = engine.playDealer(state) },
+                        )
+                    } else {
+                        TableFilledAction(
+                            title = "Hit",
+                            enabled = !state.isGameOver,
+                            modifier = Modifier.weight(1f),
+                            onClick = { state = engine.hit(state) },
+                        )
+                        TableOutlinedAction(
+                            title = "Stand",
+                            enabled = !state.isGameOver,
+                            modifier = Modifier.weight(1f),
+                            onClick = { state = engine.stand(state) },
+                        )
+                    }
+                }
             }
         }
 
         if (state.isGameOver) {
-            WinnerDialog(state.players.joinToString { "${it.name}: ${it.status.label()}" }, onBack)
+            WinnerDialog(
+                text = state.players.joinToString("\n") { "${it.name}: ${it.status.label()} (${GameDeck.handValue(it.hand)})" },
+                onPlayAgain = { state = engine.startGame(names) },
+                onBack = onBack,
+            )
         }
     }
 }
@@ -569,93 +845,102 @@ private fun BlackjackStatus.label(): String = when (this) {
 }
 
 // ---------------------------------------------------------------------
-// Shared hand tray
-// ---------------------------------------------------------------------
-
-@Composable
-private fun HandTrayForGame(
-    title: String,
-    cardCount: Int,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = ExpressiveCorners.ExtraExtraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 3.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Text("$cardCount cards", style = MaterialTheme.typography.labelMedium, color = tableAccentTextColor(), fontWeight = FontWeight.ExtraBold)
-            }
-            content()
-        }
-    }
-}
-
-// ---------------------------------------------------------------------
-// Hearts
+// Hearts (with bot auto-play)
 // ---------------------------------------------------------------------
 
 @Composable
 private fun HeartsSession(names: List<String>, onBack: () -> Unit) {
     val engine = remember { HeartsEngine() }
-    var state by remember { mutableStateOf(engine.startGame(names)) }
-    val player = state.players[state.currentPlayerIndex]
+    var state by remember(names) { mutableStateOf(engine.startGame(names)) }
+    val humanTurn = state.currentPlayerIndex == 0 && !state.isGameOver
+    val humanHand = state.players[0].hand
+
+    // Auto-play bot turns cleanly with brief pacing
+    LaunchedEffect(state.currentPlayerIndex, state.isGameOver, state.currentTrick.size) {
+        if (!state.isGameOver && state.currentPlayerIndex != 0) {
+            delay(520)
+            val bot = state.players[state.currentPlayerIndex]
+            val choice = bot.hand
+                .filter { engine.isLegalMove(state, it) }
+                .minByOrNull { it.rank.value }
+            if (choice != null) {
+                state = engine.playCard(state, choice)
+            }
+        }
+    }
 
     TableFeltBackground(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            SessionHeader("Hearts", "${player.name}'s turn", onBack)
+            SessionHeader(
+                title = "Hearts",
+                subtitle = if (humanTurn) "Your turn" else "${state.players[state.currentPlayerIndex].name} thinking…",
+                onBack = onBack,
+            )
+            OpponentStrip(
+                seats = state.players.drop(1).mapIndexed { i, p ->
+                    OpponentSeat(p.name, "${p.score} pts · ${p.hand.size}c", state.currentPlayerIndex == i + 1)
+                },
+            )
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 SessionTable {
                     StatusLine(state.message)
                     if (state.currentTrick.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             state.currentTrick.forEach { play ->
-                                PlayingCardView(
-                                    card = play.card,
-                                    width = 58.dp,
-                                    height = 84.dp,
-                                    isSelectable = false,
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    PlayingCardView(
+                                        card = play.card,
+                                        width = 58.dp,
+                                        height = 84.dp,
+                                        isSelectable = false,
+                                    )
+                                    Text(
+                                        text = state.players[play.playerIndex].name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tableSecondaryTextColor(),
+                                    )
+                                }
                             }
                         }
                     }
                     Text(
-                        text = state.players.joinToString("  ·  ") { "${it.name}: ${it.score} pts" },
+                        text = "Your score: ${state.players[0].score} pts",
                         style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
                         color = tableSecondaryTextColor(),
                     )
                 }
-                Spacer(Modifier.weight(1f))
+            }
+            HandTrayForGame(title = "YOUR HAND", cardCount = humanHand.size) {
                 LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(bottom = 16.dp),
+                    modifier = Modifier.fillMaxWidth().clipToBounds(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(player.hand, key = { it.id }) { card ->
-                        val legal = engine.isLegalMove(state, card)
+                    items(humanHand, key = { it.id }, contentType = { "playingCard" }) { card ->
+                        val legal = humanTurn && engine.isLegalMove(state, card)
                         PlayingCardView(
                             card = card,
+                            modifier = Modifier.animateItem(),
                             width = 62.dp,
                             height = 90.dp,
                             isSelectable = legal,
-                            onClick = { if (legal) state = engine.playCard(state, card) },
+                            onClick = if (legal) {
+                                { state = engine.playCard(state, card) }
+                            } else null,
                         )
                     }
                 }
@@ -665,6 +950,7 @@ private fun HeartsSession(names: List<String>, onBack: () -> Unit) {
             WinnerDialog(
                 text = "${state.winnerName} wins with the fewest points!\n" +
                     state.players.joinToString("\n") { "${it.name}: ${it.score} pts" },
+                onPlayAgain = { state = engine.startGame(names) },
                 onBack = onBack,
             )
         }
@@ -672,62 +958,101 @@ private fun HeartsSession(names: List<String>, onBack: () -> Unit) {
 }
 
 // ---------------------------------------------------------------------
-// Spades
+// Spades (with bot auto-play)
 // ---------------------------------------------------------------------
 
 @Composable
 private fun SpadesSession(names: List<String>, onBack: () -> Unit) {
     val engine = remember { SpadesEngine() }
-    var state by remember { mutableStateOf(engine.startGame(names)) }
-    val player = state.players[state.currentPlayerIndex]
+    var state by remember(names) { mutableStateOf(engine.startGame(names)) }
+    val humanTurn = state.currentPlayerIndex == 0 && !state.isGameOver
+    val humanHand = state.players[0].hand
+
+    LaunchedEffect(state.currentPlayerIndex, state.isGameOver, state.currentTrick.size) {
+        if (!state.isGameOver && state.currentPlayerIndex != 0) {
+            delay(520)
+            val bot = state.players[state.currentPlayerIndex]
+            val choice = bot.hand
+                .filter { engine.isLegalMove(state, it) }
+                .maxByOrNull { (if (it.suit == Suit.SPADES) 100 else 0) + it.rank.value }
+            if (choice != null) {
+                state = engine.playCard(state, choice)
+            }
+        }
+    }
 
     TableFeltBackground(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            SessionHeader("Spades", "${player.name}'s turn", onBack)
+            SessionHeader(
+                title = "Spades",
+                subtitle = if (humanTurn) "Your turn" else "${state.players[state.currentPlayerIndex].name} thinking…",
+                onBack = onBack,
+            )
+            OpponentStrip(
+                seats = state.players.drop(1).mapIndexed { i, p ->
+                    OpponentSeat(p.name, "${p.tricksWon} tricks · ${p.hand.size}c", state.currentPlayerIndex == i + 1)
+                },
+            )
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 SessionTable {
                     StatusLine(state.message)
                     if (state.currentTrick.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             state.currentTrick.forEach { play ->
-                                PlayingCardView(
-                                    card = play.card,
-                                    width = 58.dp,
-                                    height = 84.dp,
-                                    isSelectable = false,
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    PlayingCardView(
+                                        card = play.card,
+                                        width = 58.dp,
+                                        height = 84.dp,
+                                        isSelectable = false,
+                                    )
+                                    Text(
+                                        text = state.players[play.playerIndex].name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tableSecondaryTextColor(),
+                                    )
+                                }
                             }
                         }
                     }
                     Text(
-                        text = state.players.joinToString("  ·  ") { "${it.name}: ${it.tricksWon} tricks" },
+                        text = "Your tricks: ${state.players[0].tricksWon}",
                         style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
                         color = tableSecondaryTextColor(),
                     )
                 }
-                Spacer(Modifier.weight(1f))
+            }
+            HandTrayForGame(title = "YOUR HAND", cardCount = humanHand.size) {
                 LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(bottom = 16.dp),
+                    modifier = Modifier.fillMaxWidth().clipToBounds(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(player.hand, key = { it.id }) { card ->
-                        val legal = engine.isLegalMove(state, card)
+                    items(humanHand, key = { it.id }, contentType = { "playingCard" }) { card ->
+                        val legal = humanTurn && engine.isLegalMove(state, card)
                         PlayingCardView(
                             card = card,
+                            modifier = Modifier.animateItem(),
                             width = 62.dp,
                             height = 90.dp,
                             isSelectable = legal,
-                            onClick = { if (legal) state = engine.playCard(state, card) },
+                            onClick = if (legal) {
+                                { state = engine.playCard(state, card) }
+                            } else null,
                         )
                     }
                 }
@@ -737,11 +1062,16 @@ private fun SpadesSession(names: List<String>, onBack: () -> Unit) {
             WinnerDialog(
                 text = "${state.winnerName} wins the match!\n" +
                     state.players.joinToString("\n") { "${it.name}: ${it.tricksWon} tricks" },
+                onPlayAgain = { state = engine.startGame(names) },
                 onBack = onBack,
             )
         }
     }
 }
+
+// ---------------------------------------------------------------------
+// Solitaire (Klondike portrait table with Stock/Waste, 4 Foundations, 7 Stacked Columns)
+// ---------------------------------------------------------------------
 
 @Composable
 private fun SolitaireSession(onBack: () -> Unit) {
@@ -753,161 +1083,252 @@ private fun SolitaireSession(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .navigationBarsPadding(),
         ) {
             SessionHeader(
                 title = "Solitaire",
-                subtitle = "Moves: ${state.moves} · Foundations: ${state.foundationCardCount}/52",
+                subtitle = "Moves ${state.moves} · ${state.foundationCardCount}/52",
                 onBack = onBack,
             )
-            SessionTable(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = state.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tableSecondaryTextColor(),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TableFilledAction(
-                        title = "Stock (${state.stock.size})",
-                        onClick = {
-                            selectedColumn = null
-                            state = engine.drawFromStock(state)
-                        },
-                        enabled = !state.isGameOver,
-                    )
-                    TableOutlinedAction(
-                        title = "Undo",
-                        onClick = {
-                            selectedColumn = null
-                            state = engine.undo(state)
-                        },
-                        enabled = state.canUndo,
-                    )
-                    TableOutlinedAction(
-                        title = "New",
-                        onClick = {
-                            selectedColumn = null
-                            state = engine.startGame(drawCount = 1)
-                        },
-                    )
-                }
-                val wasteTop = state.waste.lastOrNull()
-                if (wasteTop != null) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Top row: Stock + Waste on left, 4 Foundations on right
+                SessionTable(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PlayingCardView(
-                            card = wasteTop,
-                            width = 56.dp,
-                            height = 82.dp,
-                            isSelectable = true,
-                            onClick = {
-                                val next = engine.moveWasteToFoundation(state)
-                                if (next != state) {
-                                    state = next
-                                } else {
-                                    // Try auto-place onto first legal tableau column
-                                    val targetCol = state.tableau.indexOfFirst { col ->
-                                        engine.canPlaceOnTableau(col, wasteTop)
-                                    }
-                                    if (targetCol >= 0) {
-                                        state = engine.moveWasteToTableau(state, targetCol)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Stock pile
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 48.dp, height = 70.dp)
+                                        .clip(SlotShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f))
+                                        .clickable(enabled = !state.isGameOver) {
+                                            selectedColumn = null
+                                            state = engine.drawFromStock(state)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (state.stock.isNotEmpty()) {
+                                        CardBackGraphic(Modifier.fillMaxSize())
+                                    } else {
+                                        Text("↻", fontSize = 20.sp, color = tableSecondaryTextColor())
                                     }
                                 }
-                            },
-                        )
-                        Text(
-                            text = "Tap waste card to auto-move",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = tableSecondaryTextColor(),
-                        )
+                                Text("${state.stock.size}", style = MaterialTheme.typography.labelSmall, color = tableSecondaryTextColor())
+                            }
+                            // Waste pile
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                val wasteTop = state.waste.lastOrNull()
+                                if (wasteTop != null) {
+                                    PlayingCardView(
+                                        card = wasteTop,
+                                        width = 48.dp,
+                                        height = 70.dp,
+                                        isSelectable = true,
+                                        onClick = {
+                                            selectedColumn = null
+                                            val toFoundation = engine.moveWasteToFoundation(state)
+                                            if (toFoundation != state) {
+                                                state = toFoundation
+                                            } else {
+                                                val targetCol = state.tableau.indexOfFirst { col ->
+                                                    engine.canPlaceOnTableau(col, wasteTop)
+                                                }
+                                                if (targetCol >= 0) {
+                                                    state = engine.moveWasteToTableau(state, targetCol)
+                                                }
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    Box(
+                                        Modifier
+                                            .size(48.dp, 70.dp)
+                                            .clip(SlotShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.28f)),
+                                    )
+                                }
+                                Text("Waste", style = MaterialTheme.typography.labelSmall, color = tableSecondaryTextColor())
+                            }
+                        }
+
+                        // 4 Foundation piles
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Suit.entries.forEach { suit ->
+                                val topFoundation = state.foundations[suit]?.lastOrNull()
+                                if (topFoundation != null) {
+                                    PlayingCardView(
+                                        card = topFoundation,
+                                        width = 42.dp,
+                                        height = 64.dp,
+                                        isSelectable = false,
+                                    )
+                                } else {
+                                    Surface(
+                                        shape = SlotShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                                        modifier = Modifier.size(42.dp, 64.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = suit.symbol,
+                                                fontSize = 16.sp,
+                                                color = if (suit.isRed) MaterialTheme.colorScheme.error.copy(alpha = 0.65f) else tableSecondaryTextColor(),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
+                    StatusLine(state.message)
                 }
-            }
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(state.tableau.indices.toList()) { colIndex ->
-                    val column = state.tableau[colIndex]
-                    val topCard = column.lastOrNull()
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = "C${colIndex + 1} (${column.size})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tableSecondaryTextColor(),
-                        )
-                        if (topCard != null) {
-                            PlayingCardView(
-                                card = topCard,
-                                width = 54.dp,
-                                height = 80.dp,
-                                isSelectable = true,
-                                isSelected = selectedColumn == colIndex,
-                                onClick = {
-                                    val fromCol = selectedColumn
-                                    if (fromCol == null) {
-                                        val movedFoundation = engine.moveTableauToFoundation(state, colIndex)
-                                        if (movedFoundation != state) {
-                                            state = movedFoundation
-                                        } else {
-                                            selectedColumn = colIndex
-                                        }
-                                    } else if (fromCol == colIndex) {
-                                        selectedColumn = null
-                                    } else {
-                                        val source = state.tableau[fromCol]
-                                        val startIdx = source.indexOfFirst { it.isFaceUp }
-                                        if (startIdx >= 0) {
-                                            state = engine.moveTableauStack(state, fromCol, startIdx, colIndex)
-                                        }
-                                        selectedColumn = null
-                                    }
-                                },
+
+                // 7 Stacked Tableau Columns
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().clipToBounds(),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(state.tableau.indices.toList(), key = { it }, contentType = { "tableauCol" }) { colIndex ->
+                        val column = state.tableau[colIndex]
+                        Column(
+                            modifier = Modifier.width(54.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "${colIndex + 1}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tableSecondaryTextColor(),
                             )
-                        } else {
-                            Surface(
-                                onClick = {
-                                    val fromCol = selectedColumn
-                                    if (fromCol != null) {
-                                        val source = state.tableau[fromCol]
-                                        val startIdx = source.indexOfFirst { it.isFaceUp }
-                                        if (startIdx >= 0) {
-                                            state = engine.moveTableauStack(state, fromCol, startIdx, colIndex)
+                            if (column.isEmpty()) {
+                                Surface(
+                                    onClick = {
+                                        val fromCol = selectedColumn
+                                        if (fromCol != null) {
+                                            val source = state.tableau[fromCol]
+                                            val startIdx = source.indexOfFirst { it.isFaceUp }
+                                            if (startIdx >= 0) {
+                                                state = engine.moveTableauStack(state, fromCol, startIdx, colIndex)
+                                            }
+                                            selectedColumn = null
+                                        } else {
+                                            state = engine.moveWasteToTableau(state, colIndex)
                                         }
-                                        selectedColumn = null
-                                    } else {
-                                        state = engine.moveWasteToTableau(state, colIndex)
+                                    },
+                                    shape = SlotShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    modifier = Modifier.size(50.dp, 72.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("K", style = MaterialTheme.typography.labelMedium, color = tableSecondaryTextColor())
                                     }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
-                                modifier = Modifier.widthIn(min = 54.dp).padding(vertical = 24.dp),
-                            ) {
-                                Text(
-                                    text = "K",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = tableSecondaryTextColor(),
-                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                                )
+                                }
+                            } else {
+                                val stackHeight = (column.size - 1) * 20 + 76
+                                Box(
+                                    modifier = Modifier
+                                        .width(52.dp)
+                                        .height(stackHeight.dp),
+                                ) {
+                                    column.forEachIndexed { rowIdx, card ->
+                                        val isTop = rowIdx == column.lastIndex
+                                        PlayingCardView(
+                                            card = card,
+                                            width = 50.dp,
+                                            height = 74.dp,
+                                            isSelected = isTop && selectedColumn == colIndex,
+                                            isSelectable = isTop && card.isFaceUp,
+                                            modifier = Modifier.padding(top = (rowIdx * 20).dp),
+                                            onClick = if (isTop) {
+                                                {
+                                                    val fromCol = selectedColumn
+                                                    if (fromCol == null) {
+                                                        val toFoundation = engine.moveTableauToFoundation(state, colIndex)
+                                                        if (toFoundation != state) {
+                                                            state = toFoundation
+                                                        } else {
+                                                            selectedColumn = colIndex
+                                                        }
+                                                    } else if (fromCol == colIndex) {
+                                                        selectedColumn = null
+                                                    } else {
+                                                        val source = state.tableau[fromCol]
+                                                        val startIdx = source.indexOfFirst { it.isFaceUp }
+                                                        if (startIdx >= 0) {
+                                                            state = engine.moveTableauStack(state, fromCol, startIdx, colIndex)
+                                                        }
+                                                        selectedColumn = null
+                                                    }
+                                                }
+                                            } else null,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+
+            // Bottom action bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TableOutlinedAction(
+                    title = "Undo",
+                    enabled = state.canUndo,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        selectedColumn = null
+                        state = engine.undo(state)
+                    },
+                )
+                TableFilledAction(
+                    title = "New deal",
+                    enabled = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        selectedColumn = null
+                        state = engine.startGame(drawCount = 1)
+                    },
+                )
+            }
+        }
+
+        if (state.isGameOver) {
+            WinnerDialog(
+                text = "You cleared all 4 foundations in ${state.moves} moves!",
+                onPlayAgain = {
+                    selectedColumn = null
+                    state = engine.startGame(drawCount = 1)
+                },
+                onBack = onBack,
+            )
         }
     }
 }
+
+// ---------------------------------------------------------------------
+// Last Card
+// ---------------------------------------------------------------------
 
 @Composable
 private fun LastCardSession(names: List<String>, onBack: () -> Unit) {
@@ -916,102 +1337,104 @@ private fun LastCardSession(names: List<String>, onBack: () -> Unit) {
     var pendingWildCard by remember { mutableStateOf<Card?>(null) }
 
     pendingWildCard?.let { wildCard ->
-        AlertDialog(
-            onDismissRequest = { pendingWildCard = null },
-            title = { Text("Choose suit for 8", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                FlexBox(
-                    config = {
-                        direction(FlexDirection.Row)
-                        wrap(FlexWrap.Wrap)
-                        justifyContent(FlexJustifyContent.Center)
-                        gap(8.dp)
-                    }
-                ) {
-                    Suit.entries.forEach { suit ->
-                        TableChoiceChip(
-                            title = "${suit.symbol} ${suit.suitName}",
-                            selected = state.activeSuit == suit,
-                            onClick = {
-                                state = engine.playCard(state, wildCard, declaredSuit = suit)
-                                pendingWildCard = null
-                            },
-                        )
-                    }
-                }
+        SuitPickerDialog(
+            title = "Choose suit for 8",
+            selectedSuit = state.activeSuit,
+            onPick = { suit ->
+                state = engine.playCard(state, wildCard, declaredSuit = suit)
+                pendingWildCard = null
             },
-            confirmButton = {},
+            onDismiss = { pendingWildCard = null },
         )
     }
 
     TableFeltBackground(Modifier.fillMaxSize()) {
         val current = state.players[state.currentPlayerIndex]
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column(Modifier.fillMaxSize()) {
             SessionHeader(
                 title = "Last Card",
-                subtitle = if (state.pendingDrawPenalty > 0) "Draw +${state.pendingDrawPenalty} penalty" else "Active: ${state.activeSuit.symbol} ${state.activeSuit.suitName}",
+                subtitle = if (state.pendingDrawPenalty > 0) "Draw +${state.pendingDrawPenalty} penalty" else "${current.name}'s turn",
                 onBack = onBack,
             )
-            SessionTable(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = state.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tableSecondaryTextColor(),
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PlayingCardView(card = state.topCard, width = 62.dp, height = 90.dp, isSelectable = false)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "${current.name}'s turn (${current.hand.size} cards)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = tablePrimaryTextColor(),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TableFilledAction(
-                                title = if (state.pendingDrawPenalty > 0) "Draw ${state.pendingDrawPenalty}" else "Draw",
-                                onClick = { state = engine.draw(state) },
-                                enabled = !state.isGameOver,
-                            )
-                            TableOutlinedAction(
-                                title = "New",
-                                onClick = { state = engine.startGame(names) },
-                            )
+            OpponentStrip(
+                seats = state.players.mapIndexed { idx, p ->
+                    OpponentSeat(p.name, "${p.hand.size} cards", idx == state.currentPlayerIndex)
+                },
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SessionTable {
+                    StatusLine(state.message)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedContent(
+                            targetState = state.topCard,
+                            transitionSpec = {
+                                (slideInVertically { it / 3 } + scaleIn(initialScale = 0.86f) + fadeIn())
+                                    .togetherWith(scaleOut(targetScale = 0.9f) + fadeOut())
+                            },
+                            label = "lastCardTopCard",
+                        ) { top ->
+                            PlayingCardView(card = top, width = 68.dp, height = 100.dp, isSelectable = false)
                         }
+                        ActiveSuitBadge(state.activeSuit)
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(current.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
-                    val playable = engine.canPlay(state, card)
-                    PlayingCardView(
-                        card = card,
-                        width = 58.dp,
-                        height = 86.dp,
-                        isSelectable = playable,
-                        onClick = {
-                            if (card.rank == Rank.EIGHT) {
-                                pendingWildCard = card
-                            } else {
-                                state = engine.playCard(state, card)
-                            }
-                        },
+            HandTrayForGame(title = "${current.name.uppercase()}'S HAND", cardCount = current.hand.size) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().clipToBounds(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(current.hand, key = { it.id }, contentType = { "playingCard" }) { card ->
+                        val playable = engine.canPlay(state, card)
+                        PlayingCardView(
+                            card = card,
+                            modifier = Modifier.animateItem(),
+                            width = 60.dp,
+                            height = 88.dp,
+                            isSelectable = playable,
+                            onClick = {
+                                if (card.rank == Rank.EIGHT) pendingWildCard = card
+                                else state = engine.playCard(state, card)
+                            },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TableFilledAction(
+                        title = if (state.pendingDrawPenalty > 0) "Draw ${state.pendingDrawPenalty}" else "Draw",
+                        enabled = !state.isGameOver,
+                        modifier = Modifier.weight(1f),
+                        onClick = { state = engine.draw(state) },
+                    )
+                    TableOutlinedAction(
+                        title = "New",
+                        modifier = Modifier.weight(1f),
+                        onClick = { state = engine.startGame(names) },
                     )
                 }
             }
+        }
+        if (state.isGameOver) {
+            val winner = state.players.minByOrNull { it.hand.size }?.name ?: "Player"
+            WinnerDialog(
+                text = "$winner wins Last Card!",
+                onPlayAgain = { state = engine.startGame(names) },
+                onBack = onBack,
+            )
         }
     }
 }

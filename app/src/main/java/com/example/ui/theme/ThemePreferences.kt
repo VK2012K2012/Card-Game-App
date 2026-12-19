@@ -3,6 +3,15 @@ package com.example.ui.theme
 import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import org.json.JSONArray
+import org.json.JSONObject
+
+
+data class SavedCustomPalette(
+    val id: String,
+    val name: String,
+    val palette: CustomPalette,
+)
 
 object ThemePreferences {
     const val THEME_MODE_KEY = "theme_mode_v2"
@@ -21,6 +30,7 @@ object ThemePreferences {
     const val ANIMATION_SPEED_KEY = "animation_speed_v1"
     const val CARD_BACK_STYLE_KEY = "card_back_style_v1"
     const val FOUR_COLOR_SUITS_KEY = "four_color_suits_v1"
+    const val SAVED_CUSTOM_PALETTES_KEY = "saved_custom_palettes_v1"
 
     fun readMode(prefs: SharedPreferences): ThemeMode =
         ThemeMode.fromKey(prefs.getString(THEME_MODE_KEY, ThemeMode.SYSTEM.key))
@@ -140,5 +150,58 @@ object ThemePreferences {
             .putInt(CUSTOM_TERTIARY_KEY, value.tertiary.toArgb())
             .putBoolean(CUSTOM_ENABLED_KEY, true)
             .apply()
+    }
+
+    fun readSavedCustomPalettes(prefs: SharedPreferences): List<SavedCustomPalette> {
+        val raw = prefs.getString(SAVED_CUSTOM_PALETTES_KEY, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                SavedCustomPalette(
+                    id = obj.getString("id"),
+                    name = obj.optString("name", "Custom ${i + 1}"),
+                    palette = CustomPalette(
+                        primary = Color(obj.getInt("p")),
+                        secondary = Color(obj.getInt("s")),
+                        tertiary = Color(obj.getInt("t")),
+                    ),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun writeSavedCustomPalettes(prefs: SharedPreferences, items: List<SavedCustomPalette>) {
+        val arr = JSONArray()
+        items.forEach { item ->
+            arr.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("name", item.name)
+                    .put("p", item.palette.primary.toArgb())
+                    .put("s", item.palette.secondary.toArgb())
+                    .put("t", item.palette.tertiary.toArgb())
+            )
+        }
+        prefs.edit().putString(SAVED_CUSTOM_PALETTES_KEY, arr.toString()).apply()
+    }
+
+    fun addSavedCustomPalette(prefs: SharedPreferences, palette: CustomPalette): List<SavedCustomPalette> {
+        val current = readSavedCustomPalettes(prefs)
+        val id = "custom_${System.currentTimeMillis()}"
+        val entry = SavedCustomPalette(
+            id = id,
+            name = "Custom ${current.size + 1}",
+            palette = palette,
+        )
+        val updated = current + entry
+        writeSavedCustomPalettes(prefs, updated)
+        return updated
+    }
+
+    fun deleteSavedCustomPalette(prefs: SharedPreferences, id: String): List<SavedCustomPalette> {
+        val updated = readSavedCustomPalettes(prefs).filterNot { it.id == id }
+        writeSavedCustomPalettes(prefs, updated)
+        return updated
     }
 }

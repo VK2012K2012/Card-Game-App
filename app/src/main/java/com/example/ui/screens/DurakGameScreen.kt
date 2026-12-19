@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.GenericShape
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import androidx.compose.runtime.computedStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -75,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -530,19 +530,15 @@ private fun ExplicitMatchActions(
     val isThrowIn = !isHumanDefender && gameState.gamePhase == GamePhase.WAITING_FOR_THROW_IN
     val isOpening = isHumanAttacker && gameState.gamePhase == GamePhase.ATTACKING
     val hapticContext = LocalContext.current
-    val firstUnmatched by computedStateOf { gameState.tablePairs.indexOfFirst { !it.isDefended } }
-    val cardCanDefend by computedStateOf {
-        selectedCard != null &&
-            firstUnmatched >= 0 &&
-            selectedCard.beats(gameState.tablePairs[firstUnmatched].attackCard, gameState.trumpSuit, gameState.gameMode == GameMode.NO_TRUMP)
-    }
-    val cardCanTransfer by computedStateOf { canTransferWithSelectedCard(gameState, selectedCard) }
-    val cardCanAttack by computedStateOf { selectedCard != null && canAddToTable(selectedCard, gameState) }
-    val allAttackersPassed by computedStateOf {
-        gameState.players.indices
-            .filter { it != gameState.defenderIndex && !gameState.players[it].isOut }
-            .all { it in gameState.throwInPasses }
-    }
+    val firstUnmatched = gameState.tablePairs.indexOfFirst { !it.isDefended }
+    val cardCanDefend = selectedCard != null &&
+        firstUnmatched >= 0 &&
+        selectedCard.beats(gameState.tablePairs[firstUnmatched].attackCard, gameState.trumpSuit, gameState.gameMode == GameMode.NO_TRUMP)
+    val cardCanTransfer = canTransferWithSelectedCard(gameState, selectedCard)
+    val cardCanAttack = selectedCard != null && canAddToTable(selectedCard, gameState)
+    val allAttackersPassed = gameState.players.indices
+        .filter { it != gameState.defenderIndex && !gameState.players[it].isOut }
+        .all { it in gameState.throwInPasses }
 
     val actionAccent = tableAccentTextColor()
     Surface(
@@ -904,7 +900,7 @@ private fun AdaptiveHandRow(
             if (needsScroll) {
                 LazyRow(
                     state = handListState,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clipToBounds(),
                     contentPadding = PaddingValues(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(gap),
                     verticalAlignment = Alignment.Bottom

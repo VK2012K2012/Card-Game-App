@@ -69,6 +69,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.SideEffect
@@ -210,31 +211,28 @@ class MainActivity : ComponentActivity() {
                 appearancePreferences.edit().putString(NAVIGATION_STYLE_KEY, appearance.name).apply()
             }
 
+            var appLanguageTag by remember { mutableStateOf(ThemePreferences.readLanguage(appearancePreferences)) }
+
+            fun updateLanguage(tag: String) {
+                appLanguageTag = tag
+                ThemePreferences.writeLanguage(appearancePreferences, tag)
+            }
+
             fun updateThemeMode(mode: ThemeMode) {
                 themeMode = mode
                 val useSystem = mode == ThemeMode.SYSTEM
                 systemTheme = useSystem
-                if (mode == ThemeMode.LIGHT) amoledBlack = false
                 ThemePreferences.writeMode(appearancePreferences, mode)
                 ThemePreferences.writeSystemTheme(appearancePreferences, useSystem)
-                ThemePreferences.writeAmoledBlack(appearancePreferences, amoledBlack)
             }
 
             fun updateSystemTheme(enabled: Boolean) {
                 systemTheme = enabled
-                if (enabled) amoledBlack = false
                 ThemePreferences.writeSystemTheme(appearancePreferences, enabled)
-                ThemePreferences.writeAmoledBlack(appearancePreferences, amoledBlack)
             }
 
             fun updateAmoledBlack(enabled: Boolean) {
                 amoledBlack = enabled
-                if (enabled) {
-                    themeMode = ThemeMode.DARK
-                    systemTheme = false
-                    ThemePreferences.writeMode(appearancePreferences, ThemeMode.DARK)
-                    ThemePreferences.writeSystemTheme(appearancePreferences, false)
-                }
                 ThemePreferences.writeAmoledBlack(appearancePreferences, enabled)
             }
 
@@ -277,6 +275,7 @@ class MainActivity : ComponentActivity() {
                 activeCardGame = null
             }
 
+            CompositionLocalProvider(LocalAppStrings provides AppStrings.forTag(appLanguageTag)) {
             CardGameTheme(
                 themeMode = if (systemTheme) ThemeMode.SYSTEM else themeMode,
                 colorPreset = themeColorPreset,
@@ -425,6 +424,7 @@ class MainActivity : ComponentActivity() {
                                             ) + if (monochrome) " · B&W" else "",
                                             onOpenDesign = { settingsPage = SettingsPage.DESIGN },
                                             onOpenAbout = { settingsPage = SettingsPage.ABOUT },
+                                            onLanguageChange = ::updateLanguage,
                                         )
                                         SettingsPage.DESIGN -> DesignCustomizationScreen(
                                             currentMode = if (systemTheme) ThemeMode.SYSTEM else themeMode,
@@ -521,6 +521,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
     }
 
     private companion object {
