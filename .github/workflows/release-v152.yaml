@@ -58,4 +58,40 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew testDebugUnitTest lintDebug assembleRelease --stacktrace
-          cp app/
+          cp app/build/outputs/apk/release/app-release.apk Card-Game-Hub-v1.5.2.apk
+          ls -lh Card-Game-Hub-v1.5.2.apk
+          sha256sum Card-Game-Hub-v1.5.2.apk
+
+      - name: Commit updated v1.5.2 source and clean up
+        run: |
+          rm -f /tmp/release.jks
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f "Card-Game-App-v1.5.2-patch (1).zip" Card-Game-App-v1.5.2-patch.zip release-v152.yaml.txt
+          git add -A
+          git reset -- .github/workflows Card-Game-Hub-v1.5.2.apk
+          git commit -m "Release Card Game Hub v1.5.2 (clean rebuild)" || echo "No changes to commit"
+          git push origin main
+
+      - name: Replace old v1.5.2 tag if present
+        run: |
+          git push origin :refs/tags/v1.5.2 || true
+          git tag -fa v1.5.2 -m "Card Game Hub v1.5.2"
+          git push origin v1.5.2 --force
+
+      - name: Publish GitHub Release v1.5.2
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.5.2
+          name: Card Game Hub v1.5.2
+          body: |
+            Card Game Hub v1.5.2 (clean rebuild)
+            - Restored native Default colors SegmentedListItem + Switch with AnimatedVisibility
+            - Removed duplicate Custom colors row below the palette grid
+            - Restored SavedCustomPaletteTile press/long-press morph animation
+            - Fixed inverted Use default font switch
+            - Restored native Material 3 Slider thumb with neutral grey thumbColor
+            - Harmonized AdaptiveIconBadge colors and sharpened custom palette borders
+            - Added Leaderboard tab (GitHub-hosted) and P2pSessionManager foundation
+            - Kept clean Durak header, centered Home pills, Leave Match dialog, grouped Settings, and 7-language localization
+          files: Card-Game-Hub-v1.5.2.apk
