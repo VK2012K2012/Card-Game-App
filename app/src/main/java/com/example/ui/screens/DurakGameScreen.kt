@@ -94,6 +94,7 @@ import com.example.ui.components.PlayingCardView
 import com.example.ui.components.TableFeltBackground
 import com.example.ui.theme.ExpressiveCorners
 import com.example.ui.theme.TrumpGold
+import com.example.ui.i18n.LocalAppStrings
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -170,8 +171,9 @@ private fun MatchHeader(gameState: DurakGameState, onExitGame: () -> Unit) {
             tint = primaryText,
         )
 
+        val headerStrings = LocalAppStrings.current
         Text(
-            text = "Round ${gameState.roundCount}",
+            text = String.format(headerStrings.roundFmt, gameState.roundCount),
             style = MaterialTheme.typography.titleLarge,
             color = primaryText,
             fontWeight = FontWeight.Bold,
@@ -180,12 +182,12 @@ private fun MatchHeader(gameState: DurakGameState, onExitGame: () -> Unit) {
 
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, TrumpGold.copy(alpha = 0.7f)),
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.94f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         ) {
             Text(
-                text = if (gameState.gameMode == GameMode.NO_TRUMP) "No Trump · ${gameState.deck.size}" else "${gameState.trumpSuit.symbol}  ${gameState.deck.size}",
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                text = if (gameState.gameMode == GameMode.NO_TRUMP) "${headerStrings.noTrump} · ${gameState.deck.size}" else "${gameState.trumpSuit.symbol} · ${gameState.deck.size}",
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -246,7 +248,6 @@ private fun GameTable(gameState: DurakGameState, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        DeckStatus(gameState)
         Surface(
             modifier = Modifier
                 .weight(1f)
@@ -303,13 +304,13 @@ private fun EmptyTableState() {
             }
         }
         Text(
-            text = "The table is ready",
+            text = LocalAppStrings.current.tableReady,
             style = MaterialTheme.typography.titleMedium,
             color = primaryText,
             fontWeight = FontWeight.ExtraBold
         )
         Text(
-            text = "Choose a card from your hand to start the next move.",
+            text = LocalAppStrings.current.tableReadyHint,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = secondaryText
@@ -556,9 +557,9 @@ private fun ExplicitMatchActions(
         ) {
             Text(
                 text = when {
-                    isDefending -> "DEFEND THE TABLE"
-                    isThrowIn -> "THROW-IN WINDOW"
-                    else -> "YOUR ATTACK"
+                    isDefending -> LocalAppStrings.current.defendTable
+                    isThrowIn -> LocalAppStrings.current.throwInWindow
+                    else -> LocalAppStrings.current.yourAttack
                 },
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
@@ -570,7 +571,7 @@ private fun ExplicitMatchActions(
             when {
                 isDefending -> {
                     PrimaryAction(
-                        title = if (selectedCard == null) "Choose a card to defend" else "Defend selected card",
+                        title = if (selectedCard == null) LocalAppStrings.current.chooseDefend else LocalAppStrings.current.defendSelected,
                         enabled = cardCanDefend,
                         icon = { Icon(Icons.Default.Check, contentDescription = null) },
                         onClick = { if (cardCanDefend) { HapticsUtil.click(hapticContext); onPlayDefend(selectedCard!!, firstUnmatched) } }
@@ -582,22 +583,22 @@ private fun ExplicitMatchActions(
                         ) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = null)
                             Spacer(Modifier.width(7.dp))
-                            Text("Transfer to next player", fontWeight = FontWeight.Bold)
+                            Text(LocalAppStrings.current.transferNext, fontWeight = FontWeight.Bold)
                         }
                     }
                     AnimatedOutlinedAction(onClick = { HapticsUtil.heavy(hapticContext); onTakeTable() }) {
                         Icon(Icons.Default.KeyboardDoubleArrowDown, contentDescription = null)
                         Spacer(Modifier.width(7.dp))
-                        Text("Take the table", fontWeight = FontWeight.Bold)
+                        Text(LocalAppStrings.current.takeTable, fontWeight = FontWeight.Bold)
                     }
                 }
                 isOpening || isThrowIn -> {
                     PrimaryAction(
                         title = when {
-                            isOpening && selectedCard == null -> "Choose a card to attack"
-                            isOpening -> "Play attack"
-                            selectedCard == null -> "Choose a matching card"
-                            else -> "Throw in selected card"
+                            isOpening && selectedCard == null -> LocalAppStrings.current.chooseAttack
+                            isOpening -> LocalAppStrings.current.playAttack
+                            selectedCard == null -> LocalAppStrings.current.chooseMatching
+                            else -> LocalAppStrings.current.throwInSelected
                         },
                         enabled = cardCanAttack,
                         icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
@@ -607,12 +608,12 @@ private fun ExplicitMatchActions(
                         AnimatedOutlinedAction(onClick = onPassThrowIn) {
                             Icon(Icons.Default.SkipNext, contentDescription = null)
                             Spacer(Modifier.width(7.dp))
-                            Text("Pass throw-in", fontWeight = FontWeight.Bold)
+                            Text(LocalAppStrings.current.passThrowIn, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (isHumanAttacker && isThrowIn && allAttackersPassed) {
                         PrimaryAction(
-                            title = "Clear the table",
+                            title = LocalAppStrings.current.clearTable,
                             enabled = true,
                             icon = { Icon(Icons.Default.Check, contentDescription = null) },
                             onClick = { HapticsUtil.click(hapticContext); onFinishRound() }
@@ -760,26 +761,29 @@ private fun HandTray(
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 3.dp
     ) {
+        val handStrings = LocalAppStrings.current
         Column(
             modifier = Modifier
-                .padding(start = 16.dp, top = 12.dp, end = 16.dp)
+                .padding(top = 12.dp)
                 .navigationBarsPadding()
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (isHumanTurn) "YOUR HAND" else "YOUR HAND · WAITING",
+                    text = if (isHumanTurn) handStrings.yourHand else handStrings.yourHandWaiting,
                     style = MaterialTheme.typography.labelLarge,
                     color = primaryText,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${hand.size} cards",
+                    text = String.format(handStrings.cardsFmt, hand.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = accentText,
                     fontWeight = FontWeight.ExtraBold
@@ -787,13 +791,14 @@ private fun HandTray(
             }
             AnimatedContent(
                 targetState = selectedCard?.id,
+                modifier = Modifier.padding(horizontal = 16.dp),
                 label = "selectedCardHint"
             ) { selectedId ->
                 Text(
                     text = if (selectedId == null) {
-                        "Tap a card to select it"
+                        handStrings.tapCardHint
                     } else {
-                        "${selectedCard?.rank?.label} ${selectedCard?.suit?.symbol} selected"
+                        "${selectedCard?.rank?.label} ${selectedCard?.suit?.symbol} ${handStrings.selectedSuffix}"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryText
@@ -870,7 +875,7 @@ private fun AdaptiveHandRow(
                     modifier = Modifier.height(26.dp)
                 ) {
                     Text(
-                        text = if (sortBySuit) "Sort: Suit" else "Sort: Rank",
+                        text = if (sortBySuit) LocalAppStrings.current.sortSuit else LocalAppStrings.current.sortRank,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -881,7 +886,7 @@ private fun AdaptiveHandRow(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 6.dp)
+                .padding(vertical = 8.dp)
         ) {
             val cardCount = displayHand.size.coerceAtLeast(1)
             val gap = 6.dp
@@ -901,7 +906,7 @@ private fun AdaptiveHandRow(
                 LazyRow(
                     state = handListState,
                     modifier = Modifier.fillMaxWidth().clipToBounds(),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(gap),
                     verticalAlignment = Alignment.Bottom
                 ) {
@@ -1003,11 +1008,11 @@ private fun MatchResultDialog(gameState: DurakGameState, onExitGame: () -> Unit)
     }
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Match complete", fontWeight = FontWeight.ExtraBold) },
+        title = { Text(LocalAppStrings.current.matchComplete, fontWeight = FontWeight.ExtraBold) },
         text = { Text(result) },
         confirmButton = {
             Button(onClick = onExitGame) {
-                Text("Back to Play")
+                Text(LocalAppStrings.current.backToPlay)
             }
         }
     )

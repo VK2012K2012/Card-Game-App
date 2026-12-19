@@ -77,6 +77,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.i18n.LocalAppStrings
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,6 +118,7 @@ fun HomeHubScreen(
     var playerCount by remember { mutableIntStateOf(2) }
     var deckSize by remember { mutableIntStateOf(36) }
     var botDifficulty by remember { mutableStateOf(BotDifficulty.MEDIUM) }
+    val strings = LocalAppStrings.current
     var settingsSection by remember { mutableStateOf<SettingsSection?>(null) }
     val buttonScope = rememberCoroutineScope()
 
@@ -175,16 +178,16 @@ fun HomeHubScreen(
                 letterSpacing = 1.2.sp
             )
             Text(
-                text = "${selectedGame.title},\nready when you are.",
+                text = String.format(strings.homeReadySubtitle, selectedGame.title),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
                 text = if (stats.totalGamesPlayed == 0) {
-                    "Play your first local game."
+                    strings.homeFirstGame
                 } else {
-                    "${stats.totalGamesPlayed} local games played. Your table is ready."
+                    String.format(strings.homeGamesPlayedFmt, stats.totalGamesPlayed)
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -209,21 +212,21 @@ fun HomeHubScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            text = "READY TO PLAY",
+                            text = strings.homeReadyBadge,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.2.sp
                         )
                         Text(
-                            text = "Your next table is waiting",
+                            text = strings.homeNextTable,
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "A private local table with bots. Start now or tune the rules before you deal.",
+                            text = strings.homeTableDesc,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -233,17 +236,17 @@ fun HomeHubScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            ModePill("$playerCount players", Modifier.weight(1f))
-                            ModePill(if (selectedGame == CardGameId.DURAK) "$deckSize cards" else "Standard deck", Modifier.weight(1f))
+                            ModePill(String.format(strings.playersFmt, playerCount), Modifier.weight(1f))
+                            ModePill(if (selectedGame == CardGameId.DURAK) String.format(strings.cardsFmt, deckSize) else strings.standardDeck, Modifier.weight(1f))
                             ModePill(
                                 if (selectedGame == CardGameId.DURAK) {
                                     when (gameMode) {
-                                        GameMode.CLASSIC -> "Classic"
-                                        GameMode.PEREVODNOY -> "Transfer"
-                                        GameMode.PODKIDNOY -> "Standard"
-                                        GameMode.NO_TRUMP -> "No Trump"
+                                        GameMode.CLASSIC -> strings.modeClassic
+                                        GameMode.PEREVODNOY -> strings.modeTransfer
+                                        GameMode.PODKIDNOY -> strings.modeStandard
+                                        GameMode.NO_TRUMP -> strings.modeNoTrump
                                     }
-                                } else "Standard",
+                                } else strings.modeStandard,
                                 Modifier.weight(1f)
                             )
                         }
@@ -664,7 +667,12 @@ private fun ModePill(label: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = label,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             fontWeight = FontWeight.Bold

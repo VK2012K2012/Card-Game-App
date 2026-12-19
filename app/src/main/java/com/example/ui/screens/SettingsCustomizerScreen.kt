@@ -3,10 +3,6 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -125,6 +121,12 @@ import com.example.ui.i18n.LocalAppStrings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.TextButton
 import com.example.data.AppBackupManager
 import com.example.data.AppDatabase
@@ -141,7 +143,7 @@ import kotlinx.coroutines.launch
 
 private const val GITHUB_REPO_URL = "https://github.com/VK2012K2012/Card-Game-App"
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsCustomizerScreen(
     themeSummary: String,
@@ -164,6 +166,7 @@ fun SettingsCustomizerScreen(
     var selectedLang by remember { mutableStateOf(com.example.ui.theme.ThemePreferences.readLanguage(prefs)) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showLanguageSheet by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -171,8 +174,8 @@ fun SettingsCustomizerScreen(
         if (uri != null) {
             scope.launch {
                 AppBackupManager.exportToUri(ctx, uri, prefs)
-                    .onSuccess { statusMessage = "Backup saved (.cghbackup)" }
-                    .onFailure { statusMessage = it.message ?: "Export failed" }
+                    .onSuccess { statusMessage = strings.backupSaved }
+                    .onFailure { statusMessage = it.message ?: strings.exportFailed }
             }
         }
     }
@@ -189,9 +192,9 @@ fun SettingsCustomizerScreen(
                         animationSpeed = com.example.ui.theme.ThemePreferences.readAnimationSpeed(prefs)
                         soundEnabled = com.example.ui.theme.ThemePreferences.readSoundEnabled(prefs)
                         selectedLang = com.example.ui.theme.ThemePreferences.readLanguage(prefs)
-                        statusMessage = "Restored $count settings"
+                        statusMessage = String.format(strings.backupRestoredFmt, count)
                     }
-                    .onFailure { statusMessage = it.message ?: "Restore failed" }
+                    .onFailure { statusMessage = it.message ?: strings.restoreFailed }
             }
         }
     }
@@ -199,8 +202,8 @@ fun SettingsCustomizerScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("Clear match history?", fontWeight = FontWeight.Bold) },
-            text = { Text("All saved match records will be permanently removed from this device.") },
+            title = { Text(strings.clearHistoryDialogTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.clearHistoryDialogBody) },
             confirmButton = {
                 Button(onClick = {
                     showClearDialog = false
@@ -209,15 +212,15 @@ fun SettingsCustomizerScreen(
                             AppDatabase.getDatabase(ctx).gameDao().clearMatchHistory()
                         }
                         HapticsUtil.heavy(ctx)
-                        statusMessage = "Match history cleared"
+                        statusMessage = strings.historyCleared
                     }
                 }) {
-                    Text("Clear")
+                    Text(strings.clearAction)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text("Cancel")
+                    Text(strings.cancelAction)
                 }
             },
         )
@@ -237,13 +240,13 @@ fun SettingsCustomizerScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "Settings",
+                    text = strings.settingsTitle,
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "Customization, general, backup & app info",
+                    text = strings.settingsSubtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -346,11 +349,12 @@ fun SettingsCustomizerScreen(
                                     checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                     checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 ),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics { role = Role.RadioButton },
                             ) {
-                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -386,11 +390,12 @@ fun SettingsCustomizerScreen(
                                     checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                     checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 ),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics { role = Role.RadioButton },
                             ) {
-                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -411,23 +416,23 @@ fun SettingsCustomizerScreen(
                             com.example.ui.theme.ThemePreferences.writeSoundEnabled(prefs, soundEnabled)
                             HapticsUtil.click(ctx)
                         },
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                         colors = itemColors,
+                        leadingContent = {
+                            AdaptiveIconBadge(
+                                icon = Icons.Default.VolumeUp,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        },
                         supportingContent = { Text(strings.soundEffectsSubtitle) },
                         trailingContent = { Switch(checked = soundEnabled, onCheckedChange = null) },
                         content = { Text(strings.soundEffectsTitle, fontWeight = FontWeight.SemiBold) },
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = strings.languageTitle,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
                 val languages = listOf(
-                    "" to "System",
+                    "" to strings.languageSystem,
                     "en" to "English",
                     "uk" to "Українська",
                     "pl" to "Polski",
@@ -436,36 +441,76 @@ fun SettingsCustomizerScreen(
                     "fr" to "Français",
                     "it" to "Italiano",
                 )
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                ) {
-                    languages.forEachIndexed { index, (tag, name) ->
-                        val selected = selectedLang == tag
-                        SegmentedListItem(
-                            onClick = {
-                                selectedLang = tag
-                                com.example.ui.theme.ThemePreferences.writeLanguage(prefs, tag)
-                                onLanguageChange(tag)
-                                HapticsUtil.click(ctx)
-                                val locale = if (tag.isBlank()) java.util.Locale.getDefault() else java.util.Locale.forLanguageTag(tag)
-                                java.util.Locale.setDefault(locale)
-                            },
-                            shapes = ListItemDefaults.segmentedShapes(index = index, count = languages.size),
-                            colors = ListItemDefaults.colors(
-                                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                            trailingContent = {
-                                if (selected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Selected",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
-                            },
-                            content = { Text(name, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                val activeLanguageLabel = languages.firstOrNull { it.first == selectedLang }?.second ?: strings.languageSystem
+                Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
+                SegmentedListItem(
+                    onClick = { showLanguageSheet = true },
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    colors = itemColors,
+                    leadingContent = {
+                        AdaptiveIconBadge(
+                            icon = Icons.Default.Language,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
+                    },
+                    supportingContent = { Text(activeLanguageLabel) },
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    content = { Text(strings.languageTitle, fontWeight = FontWeight.SemiBold) },
+                )
+                if (showLanguageSheet) {
+                    ModalBottomSheet(
+                        onDismissRequest = { showLanguageSheet = false },
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                        ) {
+                            Text(
+                                text = strings.languageTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                            )
+                            languages.forEachIndexed { index, (tag, name) ->
+                                val selected = selectedLang == tag
+                                SegmentedListItem(
+                                    onClick = {
+                                        selectedLang = tag
+                                        com.example.ui.theme.ThemePreferences.writeLanguage(prefs, tag)
+                                        onLanguageChange(tag)
+                                        HapticsUtil.click(ctx)
+                                        val locale = if (tag.isBlank()) java.util.Locale.getDefault() else java.util.Locale.forLanguageTag(tag)
+                                        java.util.Locale.setDefault(locale)
+                                        showLanguageSheet = false
+                                    },
+                                    shapes = ListItemDefaults.segmentedShapes(index = index, count = languages.size),
+                                    colors = ListItemDefaults.colors(
+                                        containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                    ),
+                                    trailingContent = {
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            )
+                                        }
+                                    },
+                                    content = { Text(name, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -482,7 +527,14 @@ fun SettingsCustomizerScreen(
                         onClick = { exportLauncher.launch("card-game-hub.cghbackup") },
                         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                         colors = itemColors,
-                        supportingContent = { Text("Save settings to a portable .cghbackup file") },
+                        leadingContent = {
+                            AdaptiveIconBadge(
+                                icon = Icons.Default.SaveAlt,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        },
+                        supportingContent = { Text(strings.exportBackupSubtitle) },
                         trailingContent = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -490,13 +542,20 @@ fun SettingsCustomizerScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
-                        content = { Text("Export backup", fontWeight = FontWeight.SemiBold) },
+                        content = { Text(strings.exportBackupTitle, fontWeight = FontWeight.SemiBold) },
                     )
                     SegmentedListItem(
                         onClick = { importLauncher.launch(arrayOf("*/*")) },
                         shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                         colors = itemColors,
-                        supportingContent = { Text("Restore settings from a .cghbackup file") },
+                        leadingContent = {
+                            AdaptiveIconBadge(
+                                icon = Icons.Default.Restore,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        },
+                        supportingContent = { Text(strings.restoreBackupSubtitle) },
                         trailingContent = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -504,13 +563,20 @@ fun SettingsCustomizerScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
-                        content = { Text("Restore backup", fontWeight = FontWeight.SemiBold) },
+                        content = { Text(strings.restoreBackupTitle, fontWeight = FontWeight.SemiBold) },
                     )
                     SegmentedListItem(
                         onClick = { showClearDialog = true },
                         shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                         colors = itemColors,
-                        supportingContent = { Text("Remove all saved match records") },
+                        leadingContent = {
+                            AdaptiveIconBadge(
+                                icon = Icons.Default.DeleteOutline,
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        },
+                        supportingContent = { Text(strings.clearHistorySubtitle) },
                         trailingContent = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -518,7 +584,7 @@ fun SettingsCustomizerScreen(
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         },
-                        content = { Text("Clear match history", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) },
+                        content = { Text(strings.clearHistoryTitle, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) },
                     )
                 }
             }
@@ -538,7 +604,7 @@ fun SettingsCustomizerScreen(
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     },
-                    supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} · Updates & source") },
+                    supportingContent = { Text(String.format(strings.aboutSubtitleFmt, BuildConfig.VERSION_NAME)) },
                     trailingContent = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -582,11 +648,12 @@ fun DesignCustomizationScreen(
     )
     val isCompactNav = currentAppearance == NavigationAppearance.COMPACT
 
-    val modeOptions = remember {
+    val dStrings = LocalAppStrings.current
+    val modeOptions = remember(dStrings) {
         listOf(
-            Triple(ThemeMode.SYSTEM, "System", Icons.Default.BrightnessAuto),
-            Triple(ThemeMode.LIGHT, "Light", Icons.Default.LightMode),
-            Triple(ThemeMode.DARK, "Dark", Icons.Default.DarkMode),
+            Triple(ThemeMode.SYSTEM, dStrings.themeSystem, Icons.Default.BrightnessAuto),
+            Triple(ThemeMode.LIGHT, dStrings.themeLight, Icons.Default.LightMode),
+            Triple(ThemeMode.DARK, dStrings.themeDark, Icons.Default.DarkMode),
         )
     }
 
@@ -594,7 +661,7 @@ fun DesignCustomizationScreen(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { SettingsTopBar(title = "Design", onBack = onBack) },
+        topBar = { SettingsTopBar(title = dStrings.designTitle, onBack = onBack) },
     ) { innerPadding ->
     LazyColumn(
         modifier = Modifier
@@ -613,7 +680,7 @@ fun DesignCustomizationScreen(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -669,8 +736,8 @@ fun DesignCustomizationScreen(
                         leadingContent = {
                             AdaptiveIconBadge(
                                 icon = Icons.Default.DarkMode,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                         },
                         supportingContent = { Text(LocalAppStrings.current.amoledSubtitle) },
@@ -685,33 +752,27 @@ fun DesignCustomizationScreen(
 
         // 2. COLOR PALETTE (Pixel-style 3-tone circular swatches, always editable independently of theme mode)
         item {
-            SectionLabel(LocalAppStrings.current.colorsLabel)
-  Spacer(Modifier.height(8.dp))
-  SegmentedListItem(
-      onClick = { HapticsUtil.click(dcsHaptics); onMonochromeChange(!monochrome) },
-      shapes = if (monochrome) ListItemDefaults.segmentedShapes(index = 0, count = 1)
-          else ListItemDefaults.segmentedShapes(index = 0, count = 2),
-      colors = itemColors,
-      leadingContent = {
-          AdaptiveIconBadge(
-              icon = Icons.Default.Palette,
-              containerColor = MaterialTheme.colorScheme.primaryContainer,
-              contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-          )
-      },
-      supportingContent = { Text(LocalAppStrings.current.useDefaultColorsSubtitle) },
-      trailingContent = {
-          Switch(checked = monochrome, onCheckedChange = null)
-      },
-      content = { Text(LocalAppStrings.current.useDefaultColors, fontWeight = FontWeight.Medium) },
-  )
-  Spacer(Modifier.height(8.dp))
-  AnimatedVisibility(
-      visible = !monochrome,
-      enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-      exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-  ) {
-  AnimatedContent(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SectionLabel(LocalAppStrings.current.colorsLabel)
+                TextButton(
+                    onClick = { HapticsUtil.click(dcsHaptics); onMonochromeChange(!monochrome) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    Text(
+                        text = if (monochrome) "${dStrings.defaultColorsChip} ✓" else dStrings.defaultColorsChip,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (monochrome) FontWeight.Bold else FontWeight.Medium,
+                        color = if (monochrome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            AnimatedContent(
                 targetState = showCustomEditor,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "paletteSection",
@@ -741,7 +802,7 @@ fun DesignCustomizationScreen(
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(
-                                    text = "Back to presets",
+                                    text = dStrings.backToPresets,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -841,8 +902,32 @@ fun DesignCustomizationScreen(
                             }
                         }
 
-                    }
-                
+                        SegmentedListItem(
+                            onClick = { HapticsUtil.click(dcsHaptics); showCustomEditor = true },
+                            shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                            colors = itemColors,
+                            leadingContent = {
+                                AdaptiveIconBadge(
+                                    icon = Icons.Default.Tune,
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    if (currentCustom != null) dStrings.customColorsActive
+                                    else dStrings.customColorsHint
+                                )
+                            },
+                            trailingContent = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            content = { Text(dStrings.customColorsTitle, fontWeight = FontWeight.Medium) },
+                        )
                     }
                 }
             }
@@ -850,7 +935,7 @@ fun DesignCustomizationScreen(
 
         // 3. TYPOGRAPHY & NAVIGATION (unified inside Design tab!)
         item {
-            SectionLabel("TYPOGRAPHY & NAVIGATION")
+            SectionLabel(dStrings.typographyNavLabel)
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -867,12 +952,11 @@ fun DesignCustomizationScreen(
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     },
-                    supportingContent = { Text(LocalAppStrings.current.useDefaultFontSubtitle) },
-          trailingContent = {
-              val useDefaultFont = !useGoogleSansFlex
-              Switch(checked = useDefaultFont, onCheckedChange = null)
-          },
-          content = { Text(LocalAppStrings.current.useDefaultFont, fontWeight = FontWeight.Medium) },
+                    supportingContent = { Text(dStrings.defaultFontSubtitle) },
+                    trailingContent = {
+                        Switch(checked = useGoogleSansFlex, onCheckedChange = null)
+                    },
+                    content = { Text(dStrings.defaultFontTitle, fontWeight = FontWeight.Medium) },
                 )
 
                 SegmentedListItem(
@@ -882,15 +966,15 @@ fun DesignCustomizationScreen(
                     leadingContent = {
                         AdaptiveIconBadge(
                             icon = Icons.Default.ViewAgenda,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     },
-                    supportingContent = { Text("Hide labels on the bottom navigation bar") },
+                    supportingContent = { Text(dStrings.compactBarSubtitle) },
                     trailingContent = {
                         Switch(checked = isCompactNav, onCheckedChange = null)
                     },
-                    content = { Text("Compact bottom bar", fontWeight = FontWeight.Medium) },
+                    content = { Text(dStrings.compactBarTitle, fontWeight = FontWeight.Medium) },
                 )
             }
         }
@@ -901,6 +985,7 @@ fun DesignCustomizationScreen(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutAppScreen(onBack: () -> Unit) {
+    val aStrings = LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val itemColors = ListItemDefaults.colors(
@@ -917,7 +1002,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { SettingsTopBar(title = "About", onBack = onBack) },
+        topBar = { SettingsTopBar(title = aStrings.aboutTitle, onBack = onBack) },
     ) { innerPadding ->
     LazyColumn(
         modifier = Modifier
@@ -965,7 +1050,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
                         Text(
-                            text = "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
+                            text = String.format(aStrings.versionBuildFmt, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -975,8 +1060,152 @@ fun AboutAppScreen(onBack: () -> Unit) {
             }
         }
 
+        when (val st = updateStatus) {
+            is UpdateStatus.Available -> {
+                item {
+                    val sizeMb = if (st.release.apk.size > 0L) String.format("%.1f MB", st.release.apk.size / (1024f * 1024f)) else ""
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AdaptiveIconBadge(
+                                icon = Icons.Default.Refresh,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = String.format(aStrings.checkUpdatesAvailableFmt, st.version),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                if (sizeMb.isNotEmpty()) {
+                                    Text(
+                                        text = sizeMb,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                    )
+                                }
+                            }
+                            Button(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = {
+                                    HapticsUtil.click(context)
+                                    updateStatus = UpdateStatus.Downloading(st.version, 0L, st.release.apk.size)
+                                    scope.launch {
+                                        runCatching {
+                                            GitHubUpdateChecker.downloadApk(
+                                                context = context,
+                                                asset = st.release.apk,
+                                                onProgress = { dl, tot ->
+                                                    updateStatus = UpdateStatus.Downloading(st.version, dl, tot)
+                                                },
+                                            )
+                                        }.onSuccess { apk ->
+                                            updateStatus = UpdateStatus.ReadyToInstall(st.version, apk)
+                                            if (GitHubUpdateChecker.canRequestInstallPackages(context)) {
+                                                runCatching { GitHubUpdateChecker.launchInstaller(context, apk) }
+                                            }
+                                        }.onFailure { err ->
+                                            updateStatus = UpdateStatus.Failed(err.message ?: "Download failed")
+                                        }
+                                    }
+                                },
+                            ) {
+                                Text(aStrings.updateAction)
+                            }
+                        }
+                    }
+                }
+            }
+            is UpdateStatus.Downloading -> {
+                item {
+                    val fraction = if (st.total > 0L) (st.downloaded.toFloat() / st.total.toFloat()).coerceIn(0f, 1f) else 0f
+                    val dlMb = st.downloaded / (1024f * 1024f)
+                    val totMb = if (st.total > 0L) st.total / (1024f * 1024f) else 0f
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = String.format(aStrings.downloadingFmt, st.version),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                Text(
+                                    text = if (totMb > 0f) String.format("%.1f / %.1f MB", dlMb, totMb) else String.format("%.1f MB", dlMb),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                            LinearWavyProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            )
+                        }
+                    }
+                }
+            }
+            is UpdateStatus.ReadyToInstall -> {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AdaptiveIconBadge(
+                                icon = Icons.Default.Check,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Text(
+                                text = String.format(aStrings.checkUpdatesReadyFmt, st.version),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Button(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = {
+                                    runCatching { GitHubUpdateChecker.launchInstaller(context, st.apk) }
+                                },
+                            ) {
+                                Text(aStrings.installAction)
+                            }
+                        }
+                    }
+                }
+            }
+            else -> Unit
+        }
+
         item {
-            SectionLabel("UPDATES & SOURCE")
+            SectionLabel(aStrings.updatesSourceLabel)
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1007,10 +1236,10 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     },
                     supportingContent = {
                         val subtitle = when (val status = updateStatus) {
-                            UpdateStatus.Idle -> "Check for a newer version"
-                            UpdateStatus.Checking -> "Checking for updates…"
-                            is UpdateStatus.UpToDate -> "You're up to date (${status.version})"
-                            is UpdateStatus.Available -> "Version ${status.version} available"
+                            UpdateStatus.Idle -> aStrings.checkUpdatesIdle
+                            UpdateStatus.Checking -> aStrings.checkUpdatesChecking
+                            is UpdateStatus.UpToDate -> String.format(aStrings.checkUpdatesUpToDateFmt, status.version)
+                            is UpdateStatus.Available -> String.format(aStrings.checkUpdatesAvailableFmt, status.version)
                             is UpdateStatus.Downloading -> {
                                 val dlMb = status.downloaded / (1024f * 1024f)
                                 val totMb = if (status.total > 0L) status.total / (1024f * 1024f) else 0f
@@ -1032,125 +1261,8 @@ fun AboutAppScreen(onBack: () -> Unit) {
                             )
                         }
                     },
-                    content = { Text("Check for updates", fontWeight = FontWeight.Medium) },
+                    content = { Text(aStrings.checkUpdatesTitle, fontWeight = FontWeight.Medium) },
                 )
-
-                when (val st = updateStatus) {
-                    is UpdateStatus.Available -> {
-                        val sizeMb = if (st.release.apk.size > 0L) String.format("%.1f MB", st.release.apk.size / (1024f * 1024f)) else ""
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Text(
-                                        text = if (sizeMb.isNotEmpty()) "Update ${st.version} · $sizeMb" else "Update ${st.version} available",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Button(
-                                        shapes = ButtonDefaults.shapes(),
-                                        onClick = {
-                                        HapticsUtil.click(context)
-                                        updateStatus = UpdateStatus.Downloading(st.version, 0L, st.release.apk.size)
-                                        scope.launch {
-                                            runCatching {
-                                                GitHubUpdateChecker.downloadApk(
-                                                    context = context,
-                                                    asset = st.release.apk,
-                                                    onProgress = { dl, tot ->
-                                                        updateStatus = UpdateStatus.Downloading(st.version, dl, tot)
-                                                    },
-                                                )
-                                            }.onSuccess { apk ->
-                                                updateStatus = UpdateStatus.ReadyToInstall(st.version, apk)
-                                                if (GitHubUpdateChecker.canRequestInstallPackages(context)) {
-                                                    runCatching { GitHubUpdateChecker.launchInstaller(context, apk) }
-                                                }
-                                            }.onFailure { err ->
-                                                updateStatus = UpdateStatus.Failed(err.message ?: "Download failed")
-                                            }
-                                        }
-                                    }) {
-                                        Text("Update")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    is UpdateStatus.Downloading -> {
-                        val fraction = if (st.total > 0L) (st.downloaded.toFloat() / st.total.toFloat()).coerceIn(0f, 1f) else 0f
-                        val dlMb = st.downloaded / (1024f * 1024f)
-                        val totMb = if (st.total > 0L) st.total / (1024f * 1024f) else 0f
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = "Downloading ${st.version}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                    Text(
-                                        text = if (totMb > 0f) String.format("%.1f / %.1f MB", dlMb, totMb) else String.format("%.1f MB", dlMb),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                }
-                                LinearWavyProgressIndicator(
-                                    progress = { fraction },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                )
-                            }
-                        }
-                    }
-                    is UpdateStatus.ReadyToInstall -> {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Text(
-                                    text = "Ready to install ${st.version}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Button(onClick = {
-                                    runCatching { GitHubUpdateChecker.launchInstaller(context, st.apk) }
-                                }) {
-                                    Text("Install")
-                                }
-                            }
-                        }
-                    }
-                    else -> Unit
-                }
 
                 SegmentedListItem(
                     onClick = { openUrl(GITHUB_REPO_URL) },
@@ -1159,11 +1271,11 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     leadingContent = {
                         AdaptiveIconBadge(
                             icon = Icons.Default.Code,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     },
-                    supportingContent = { Text("Source code & issue tracker") },
+                    supportingContent = { Text(aStrings.githubRepoSubtitle) },
                     trailingContent = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
@@ -1172,7 +1284,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
-                    content = { Text("GitHub repository", fontWeight = FontWeight.Medium) },
+                    content = { Text(aStrings.githubRepoTitle, fontWeight = FontWeight.Medium) },
                 )
             }
         }
@@ -1409,10 +1521,11 @@ private fun CustomSettingsPaletteEditor(
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Role switcher pills with REAL color dot previews (never masked by active theme!)
+        val cStrings = LocalAppStrings.current
         val roles = listOf(
-            Triple(0, "Primary", primary),
-            Triple(1, "Secondary", secondary),
-            Triple(2, "Tertiary", tertiary),
+            Triple(0, cStrings.rolePrimary, primary),
+            Triple(1, cStrings.roleSecondary, secondary),
+            Triple(2, cStrings.roleTertiary, tertiary),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1502,7 +1615,7 @@ private fun CustomSettingsPaletteEditor(
 
         // True visual gradient sliders (easy to read regardless of current Light/Dark/accent theme!)
         ColorGradientSlider(
-            label = "Hue",
+            label = LocalAppStrings.current.hueLabel,
             valueText = "${hue.toInt()}°",
             fraction = (hue / 360f).coerceIn(0f, 1f),
             brush = hueGradient,
@@ -1513,7 +1626,7 @@ private fun CustomSettingsPaletteEditor(
             },
         )
         ColorGradientSlider(
-            label = "Saturation",
+            label = LocalAppStrings.current.saturationLabel,
             valueText = "${(saturation * 100).toInt()}%",
             fraction = saturation.coerceIn(0f, 1f),
             brush = satGradient,
@@ -1524,7 +1637,7 @@ private fun CustomSettingsPaletteEditor(
             },
         )
         ColorGradientSlider(
-            label = "Brightness",
+            label = LocalAppStrings.current.brightnessLabel,
             valueText = "${(value * 100).toInt()}%",
             fraction = value.coerceIn(0f, 1f),
             brush = valGradient,
@@ -1580,24 +1693,36 @@ private fun ColorGradientSlider(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // Native Material 3 Expressive Slider with the gradient integrated directly onto the track
-        val sliderState = remember(thumbColor) { androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f)) }
+        val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        val sliderState = remember { androidx.compose.material3.SliderState(value = fraction.coerceIn(0f, 1f)) }
         LaunchedEffect(fraction) {
             val clamped = fraction.coerceIn(0f, 1f)
             if (kotlin.math.abs(sliderState.value - clamped) > 0.002f) {
                 sliderState.value = clamped
             }
         }
-        val trackOutline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         Slider(
             state = sliderState,
             onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },
             modifier = Modifier.fillMaxWidth(),
             colors = SliderDefaults.colors(
-                thumbColor = thumbColor,
+                thumbColor = Color.White,
                 activeTrackColor = Color.Transparent,
                 inactiveTrackColor = Color.Transparent,
             ),
+            thumb = {
+                Box(
+                    modifier = Modifier
+                        .size(width = 8.dp, height = 28.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(
+                            width = 1.75.dp,
+                            color = Color(0xFF1F2328).copy(alpha = 0.82f),
+                            shape = CircleShape,
+                        ),
+                )
+            },
             track = {
                 Box(
                     modifier = Modifier
@@ -1653,7 +1778,7 @@ private fun AddPalettePlusTile(
                 )
             }
             Text(
-                text = "Add",
+                text = LocalAppStrings.current.addLabel,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -1663,7 +1788,7 @@ private fun AddPalettePlusTile(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SavedCustomPaletteTile(
     entry: SavedCustomPalette,
@@ -1673,18 +1798,6 @@ private fun SavedCustomPaletteTile(
     modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 8.dp else 18.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "savedPaletteCorner",
-    )
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "savedPaletteScale",
-    )
     val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
         else MaterialTheme.colorScheme.surfaceContainerHigh
     val borderColor = if (selected) MaterialTheme.colorScheme.primary
@@ -1692,19 +1805,13 @@ private fun SavedCustomPaletteTile(
 
     Box(modifier = modifier) {
         Surface(
-            shape = RoundedCornerShape(cornerRadius),
+            shape = RoundedCornerShape(18.dp),
             color = bgColor,
             border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
-                }
-                .clip(RoundedCornerShape(cornerRadius))
+                .clip(RoundedCornerShape(18.dp))
                 .combinedClickable(
-                    interactionSource = interactionSource,
-                    indication = androidx.compose.material3.ripple(),
                     onClick = onClick,
                     onLongClick = { menuExpanded = true },
                 ),

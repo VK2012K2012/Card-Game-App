@@ -65,10 +65,14 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -497,7 +501,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             LoadingIndicator(modifier = Modifier.size(56.dp))
                             Text(
-                                text = "Dealing cards…",
+                                text = com.example.ui.i18n.LocalAppStrings.current.dealingCards,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
@@ -506,17 +510,49 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (showExitMatchDialog) {
+                    val dialogStrings = com.example.ui.i18n.LocalAppStrings.current
                     AlertDialog(
                         onDismissRequest = { showExitMatchDialog = false },
-                        title = { Text("Leave this match?") },
+                        shape = RoundedCornerShape(28.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        title = {
+                            Text(
+                                text = dialogStrings.leaveMatchTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                            )
+                        },
                         text = {
-                            Text("Your current table will be abandoned and will not be added to statistics.")
+                            Text(
+                                text = dialogStrings.leaveMatchBody,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
                         },
                         confirmButton = {
-                            TextButton(onClick = ::returnToLobby) { Text("Leave match") }
+                            Button(
+                                onClick = ::returnToLobby,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                ),
+                            ) {
+                                Text(dialogStrings.leaveMatchConfirm, fontWeight = FontWeight.SemiBold)
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showExitMatchDialog = false }) { Text("Keep playing") }
+                            TextButton(onClick = { showExitMatchDialog = false }) {
+                                Text(dialogStrings.leaveMatchDismiss, fontWeight = FontWeight.SemiBold)
+                            }
                         },
                     )
                 }
@@ -664,15 +700,7 @@ private fun ShortExpressiveNavigationBar(
                 label = "navIconScale_${item.name}",
             )
             ShortNavigationBarItem(
-      selected = selected,
-      colors = ShortNavigationBarItemDefaults.colors(
-          selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-          selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
-          selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onSurface,
-          selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-          unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-          unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-      ),
+                selected = selected,
                 onClick = {
                     com.example.ui.components.HapticsUtil.click(hapticContext)
                     onDestinationChange(item)
