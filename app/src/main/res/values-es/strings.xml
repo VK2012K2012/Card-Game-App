@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Card Game Hub</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_start_playing">Empezar</string>
+    <string name="nav_play">Juegos</string>
+    <string name="nav_stats">Estadísticas</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="stats_title">Tu historial.</string>
+    <string name="stats_subtitle">Todas tus partidas en un solo lugar.</string>
+    <string name="durak_take_table">Coger mesa</string>
+    <string name="durak_pass_throw_in">Pasar</string>
+    <string name="durak_clear_table">Limpiar mesa</string>
+</resources>

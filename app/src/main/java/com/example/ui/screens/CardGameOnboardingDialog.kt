@@ -134,10 +134,6 @@ fun CardGameOnboardingDialog(
 
     fun setAmoledBlack(enabled: Boolean) {
         selectedAmoledBlack = enabled
-        if (enabled) {
-            selectedMode = ThemeMode.DARK
-            onModeChange(ThemeMode.DARK)
-        }
         onAmoledBlackChange(enabled)
     }
 
@@ -645,17 +641,15 @@ private fun CustomizeStep(
                 }
             }
         }
-        if (selectedMode == ThemeMode.DARK) {
-            SegmentedListItem(
-                onClick = { onAmoledBlackChange(!amoledBlack) },
-                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                leadingContent = { Icon(Icons.Default.DarkMode, contentDescription = null) },
-                supportingContent = { Text("True black #000000 background") },
-                trailingContent = { Switch(checked = amoledBlack, onCheckedChange = null) },
-                content = { Text("AMOLED black") },
-            )
-        }
+        SegmentedListItem(
+            onClick = { onAmoledBlackChange(!amoledBlack) },
+            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            leadingContent = { Icon(Icons.Default.DarkMode, contentDescription = null) },
+            supportingContent = { Text("True black #000000 when dark theme is active") },
+            trailingContent = { Switch(checked = amoledBlack, onCheckedChange = null) },
+            content = { Text("AMOLED black") },
+        )
 
         // Colors (separate from theme mode!)
         Text("COLORS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -687,21 +681,41 @@ private fun CustomizeStep(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OnboardingPaletteTile(
     option: PaletteOption,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val spatialDp = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val spatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val corner by animateDpAsState(
+        targetValue = if (selected) 14.dp else 24.dp,
+        animationSpec = spatialDp,
+        label = "onboarding-swatch-corner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.04f else 1f,
+        animationSpec = spatialFloat,
+        label = "onboarding-swatch-scale",
+    )
+    val container by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
+        label = "onboarding-swatch-bg",
+    )
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .height(68.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(corner))
             .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(corner),
+        color = container,
         border = if (selected) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.50f))
         } else {
             null
         },

@@ -36,14 +36,14 @@ data class PaletteOption(
 )
 
 private val curatedPaletteOptions = listOf(
-    materialPalette("pixel-blue", "Blue", 0xFF1B6EF3, 0xFF5391F5, 0xFF00BFA5),
-    materialPalette("lavender", "Lavender", 0xFF6750A4, 0xFF9A82DB, 0xFFD0BCFF),
-    materialPalette("sage-green", "Sage", 0xFF386A20, 0xFF69A14A, 0xFFA5D6A7),
-    materialPalette("ocean-teal", "Teal", 0xFF006A6A, 0xFF26A69A, 0xFF4DD0E1),
-    materialPalette("terracotta", "Terracotta", 0xFFB33B15, 0xFFE06D44, 0xFFFFB74D),
-    materialPalette("sunset-gold", "Amber", 0xFF9A6B00, 0xFFE6A100, 0xFFFFD54F),
-    materialPalette("berry-rose", "Rose", 0xFFB0255E, 0xFFE0528A, 0xFFF48FB1),
-    materialPalette("slate-graphite", "Graphite", 0xFF455A64, 0xFF78909C, 0xFF90CAF9),
+    materialPalette("pixel-blue", "Blue", 0xFF0B57D0, 0xFF545F71, 0xFF006874),
+    materialPalette("lavender", "Lavender", 0xFF6750A4, 0xFF625B71, 0xFF7D5260),
+    materialPalette("sage-green", "Sage", 0xFF146C2E, 0xFF4F6352, 0xFF3A6470),
+    materialPalette("ocean-teal", "Teal", 0xFF006A6A, 0xFF4A6363, 0xFF4B607C),
+    materialPalette("terracotta", "Terracotta", 0xFF9C4122, 0xFF77574D, 0xFF6B5D2F),
+    materialPalette("sunset-gold", "Amber", 0xFF7D5800, 0xFF6D5C3F, 0xFF4C6545),
+    materialPalette("berry-rose", "Rose", 0xFF984061, 0xFF74565F, 0xFF7C5635),
+    materialPalette("slate-graphite", "Graphite", 0xFF475D6E, 0xFF55606A, 0xFF62597C),
 )
 
 private fun materialPalette(
@@ -137,12 +137,12 @@ private fun schemeFromSeeds(
     tertiarySeed: Color,
     dark: Boolean,
 ): ColorScheme {
-    val primary = accessibleTone(primarySeed, if (dark) 68f else 40f)
-    val secondary = accessibleTone(secondarySeed, if (dark) 66f else 42f)
-    val tertiary = accessibleTone(tertiarySeed, if (dark) 70f else 42f)
-    val primaryContainer = accessibleTone(primarySeed, if (dark) 28f else 90f)
-    val secondaryContainer = accessibleTone(secondarySeed, if (dark) 27f else 90f)
-    val tertiaryContainer = accessibleTone(tertiarySeed, if (dark) 30f else 90f)
+    val primary = if (dark) tintSurface(primarySeed, Color(0xFFFFFFFF), 0.56f) else primarySeed
+    val secondary = if (dark) tintSurface(secondarySeed, Color(0xFFFFFFFF), 0.52f) else secondarySeed
+    val tertiary = if (dark) tintSurface(tertiarySeed, Color(0xFFFFFFFF), 0.58f) else tertiarySeed
+    val primaryContainer = if (dark) tintSurface(Color(0xFF14161B), primarySeed, 0.36f) else tintSurface(Color(0xFFFFFFFF), primarySeed, 0.16f)
+    val secondaryContainer = if (dark) tintSurface(Color(0xFF14161B), secondarySeed, 0.30f) else tintSurface(Color(0xFFFFFFFF), secondarySeed, 0.14f)
+    val tertiaryContainer = if (dark) tintSurface(Color(0xFF14161B), tertiarySeed, 0.32f) else tintSurface(Color(0xFFFFFFFF), tertiarySeed, 0.16f)
     val darkBackground = tintSurface(Color(0xFF111216), primarySeed, 0.05f)
     val darkSurface = tintSurface(Color(0xFF15161B), primarySeed, 0.06f)
     val darkSurfaceLow = tintSurface(Color(0xFF1B1C22), primarySeed, 0.07f)

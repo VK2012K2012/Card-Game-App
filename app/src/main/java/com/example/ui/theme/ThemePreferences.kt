@@ -15,6 +15,10 @@ object ThemePreferences {
     const val SYSTEM_THEME_KEY = "system_theme_v3"
     const val AMOLED_BLACK_KEY = "amoled_black_v1"
     const val MONOCHROME_KEY = "monochrome_theme_v1"
+    const val HAPTIC_LEVEL_KEY = "haptic_level_v1"
+    const val APP_LANGUAGE_KEY = "app_language_v1"
+    const val SOUND_ENABLED_KEY = "sound_enabled_v1"
+    const val ANIMATION_SPEED_KEY = "animation_speed_v1"
 
     fun readMode(prefs: SharedPreferences): ThemeMode =
         ThemeMode.fromKey(prefs.getString(THEME_MODE_KEY, ThemeMode.SYSTEM.key))
@@ -47,6 +51,35 @@ object ThemePreferences {
 
     fun writeMonochrome(prefs: SharedPreferences, enabled: Boolean) {
         prefs.edit().putBoolean(MONOCHROME_KEY, enabled).apply()
+    }
+
+    fun readHapticLevel(prefs: SharedPreferences): Int =
+        prefs.getInt(HAPTIC_LEVEL_KEY, 2).coerceIn(0, 3)
+
+    fun writeHapticLevel(prefs: SharedPreferences, level: Int) {
+        prefs.edit().putInt(HAPTIC_LEVEL_KEY, level.coerceIn(0, 3)).apply()
+    }
+
+    fun readLanguage(prefs: SharedPreferences): String =
+        prefs.getString(APP_LANGUAGE_KEY, "") ?: ""
+
+    fun writeLanguage(prefs: SharedPreferences, tag: String) {
+        prefs.edit().putString(APP_LANGUAGE_KEY, tag).apply()
+    }
+
+    fun readSoundEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(SOUND_ENABLED_KEY, true)
+
+    fun writeSoundEnabled(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(SOUND_ENABLED_KEY, enabled).apply()
+    }
+
+    // 0 = Fast, 1 = Normal, 2 = Slow
+    fun readAnimationSpeed(prefs: SharedPreferences): Int =
+        prefs.getInt(ANIMATION_SPEED_KEY, 1).coerceIn(0, 2)
+
+    fun writeAnimationSpeed(prefs: SharedPreferences, speed: Int) {
+        prefs.edit().putInt(ANIMATION_SPEED_KEY, speed.coerceIn(0, 2)).apply()
     }
 
     fun readPreset(prefs: SharedPreferences): ThemeColorPreset {

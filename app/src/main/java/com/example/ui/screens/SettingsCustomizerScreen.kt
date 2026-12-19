@@ -65,6 +65,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -103,6 +105,15 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.NavigationAppearance
 import com.example.ui.theme.CustomPalette
+import com.example.ui.components.HapticsUtil
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.example.data.AppBackupManager
+import com.example.data.AppDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.ui.theme.PaletteCatalog
 import com.example.ui.theme.PaletteOption
 import com.example.ui.theme.ThemeMode
@@ -121,9 +132,77 @@ fun SettingsCustomizerScreen(
     onOpenDesign: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember(ctx) { ctx.getSharedPreferences("appearance_prefs", android.content.Context.MODE_PRIVATE) }
     val itemColors = ListItemDefaults.colors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
+
+    var hapticLevel by remember { mutableIntStateOf(com.example.ui.theme.ThemePreferences.readHapticLevel(prefs)) }
+    var animationSpeed by remember { mutableIntStateOf(com.example.ui.theme.ThemePreferences.readAnimationSpeed(prefs)) }
+    var soundEnabled by remember { mutableStateOf(com.example.ui.theme.ThemePreferences.readSoundEnabled(prefs)) }
+    var selectedLang by remember { mutableStateOf(com.example.ui.theme.ThemePreferences.readLanguage(prefs)) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                AppBackupManager.exportToUri(ctx, uri, prefs)
+                    .onSuccess { statusMessage = "Backup saved (.cghbackup)" }
+                    .onFailure { statusMessage = it.message ?: "Export failed" }
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                AppBackupManager.importFromUri(ctx, uri, prefs)
+                    .onSuccess { count ->
+                        hapticLevel = com.example.ui.theme.ThemePreferences.readHapticLevel(prefs)
+                        HapticsUtil.intensityLevel = hapticLevel
+                        animationSpeed = com.example.ui.theme.ThemePreferences.readAnimationSpeed(prefs)
+                        soundEnabled = com.example.ui.theme.ThemePreferences.readSoundEnabled(prefs)
+                        selectedLang = com.example.ui.theme.ThemePreferences.readLanguage(prefs)
+                        statusMessage = "Restored $count settings"
+                    }
+                    .onFailure { statusMessage = it.message ?: "Restore failed" }
+            }
+        }
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("Clear match history?", fontWeight = FontWeight.Bold) },
+            text = { Text("All saved match records will be permanently removed from this device.") },
+            confirmButton = {
+                Button(onClick = {
+                    showClearDialog = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            AppDatabase.getDatabase(ctx).gameDao().clearMatchHistory()
+                        }
+                        HapticsUtil.heavy(ctx)
+                        statusMessage = "Match history cleared"
+                    }
+                }) {
+                    Text("Clear")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -141,57 +220,300 @@ fun SettingsCustomizerScreen(
                 Text(
                     text = "Settings",
                     style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "Personalize your look and app info",
+                    text = "Customization, general, backup & app info",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
     ) { innerPadding ->
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(innerPadding),
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            if (statusMessage != null) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = statusMessage.orEmpty(),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { statusMessage = null }) {
+                                Text("OK")
+                            }
+                        }
+                    }
+                }
+            }
 
-        item {
-            SectionLabel("GENERAL")
-            Spacer(Modifier.height(8.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                SegmentedListItem(
-                    onClick = onOpenDesign,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
-                    colors = itemColors,
-                    leadingContent = {
-                        AdaptiveIconBadge(
-                            icon = Icons.Default.Palette,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    },
-                    supportingContent = { Text(themeSummary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingContent = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    content = { Text("Design", fontWeight = FontWeight.SemiBold) },
+            // 1. CUSTOMIZATION (Design, Vibration, Animations)
+            item {
+                SectionLabel("CUSTOMIZATION")
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SegmentedListItem(
+                        onClick = onOpenDesign,
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        colors = itemColors,
+                        leadingContent = {
+                            AdaptiveIconBadge(
+                                icon = Icons.Default.Palette,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        },
+                        supportingContent = { Text(themeSummary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingContent = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        content = { Text("Design", fontWeight = FontWeight.SemiBold) },
+                    )
+
+                    Text(
+                        text = "Vibration",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                    val hapticOptions = listOf(0 to "Off", 1 to "Light", 2 to "Med", 3 to "Strong")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    ) {
+                        hapticOptions.forEachIndexed { index, (level, label) ->
+                            val checked = hapticLevel == level
+                            ToggleButton(
+                                checked = checked,
+                                onCheckedChange = {
+                                    hapticLevel = level
+                                    HapticsUtil.intensityLevel = level
+                                    com.example.ui.theme.ThemePreferences.writeHapticLevel(prefs, level)
+                                    if (level > 0) HapticsUtil.click(ctx, level)
+                                },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    hapticOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                colors = ToggleButtonDefaults.colors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics { role = Role.RadioButton },
+                            ) {
+                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Animations",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                    val animOptions = listOf(0 to "Fast", 1 to "Normal", 2 to "Slow")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    ) {
+                        animOptions.forEachIndexed { index, (speed, label) ->
+                            val checked = animationSpeed == speed
+                            ToggleButton(
+                                checked = checked,
+                                onCheckedChange = {
+                                    animationSpeed = speed
+                                    com.example.ui.theme.ThemePreferences.writeAnimationSpeed(prefs, speed)
+                                    HapticsUtil.click(ctx)
+                                },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    animOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                colors = ToggleButtonDefaults.colors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics { role = Role.RadioButton },
+                            ) {
+                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. GENERAL (Sound effects, Language)
+            item {
+                SectionLabel("GENERAL")
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    SegmentedListItem(
+                        onClick = {
+                            soundEnabled = !soundEnabled
+                            com.example.ui.theme.ThemePreferences.writeSoundEnabled(prefs, soundEnabled)
+                            HapticsUtil.click(ctx)
+                        },
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        colors = itemColors,
+                        supportingContent = { Text("Card deal and round feedback audio") },
+                        trailingContent = { Switch(checked = soundEnabled, onCheckedChange = null) },
+                        content = { Text("Sound effects", fontWeight = FontWeight.SemiBold) },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Language",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
+                val languages = listOf(
+                    "" to "System",
+                    "en" to "English",
+                    "uk" to "Українська",
+                    "pl" to "Polski",
+                    "de" to "Deutsch",
+                    "es" to "Español",
+                    "fr" to "Français",
+                    "it" to "Italiano",
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    languages.forEachIndexed { index, (tag, name) ->
+                        val selected = selectedLang == tag
+                        SegmentedListItem(
+                            onClick = {
+                                selectedLang = tag
+                                com.example.ui.theme.ThemePreferences.writeLanguage(prefs, tag)
+                                HapticsUtil.click(ctx)
+                                val locale = if (tag.isBlank()) java.util.Locale.getDefault() else java.util.Locale.forLanguageTag(tag)
+                                java.util.Locale.setDefault(locale)
+                                val config = android.content.res.Configuration(ctx.resources.configuration)
+                                config.setLocale(locale)
+                                @Suppress("DEPRECATION")
+                                ctx.resources.updateConfiguration(config, ctx.resources.displayMetrics)
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(index = index, count = languages.size),
+                            colors = ListItemDefaults.colors(
+                                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                            trailingContent = {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            },
+                            content = { Text(name, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                        )
+                    }
+                }
+            }
 
+            // 3. DATA & BACKUP (.cghbackup export/restore + clear match history)
+            item {
+                SectionLabel("DATA & BACKUP")
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    SegmentedListItem(
+                        onClick = { exportLauncher.launch("card-game-hub.cghbackup") },
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
+                        colors = itemColors,
+                        supportingContent = { Text("Save settings to a portable .cghbackup file") },
+                        trailingContent = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        content = { Text("Export backup", fontWeight = FontWeight.SemiBold) },
+                    )
+                    SegmentedListItem(
+                        onClick = { importLauncher.launch(arrayOf("*/*")) },
+                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                        colors = itemColors,
+                        supportingContent = { Text("Restore settings from a .cghbackup file") },
+                        trailingContent = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        content = { Text("Restore backup", fontWeight = FontWeight.SemiBold) },
+                    )
+                    SegmentedListItem(
+                        onClick = { showClearDialog = true },
+                        shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
+                        colors = itemColors,
+                        supportingContent = { Text("Remove all saved match records") },
+                        trailingContent = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        content = { Text("Clear match history", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) },
+                    )
+                }
+            }
+
+            // 4. APP (About & Updates)
+            item {
+                SectionLabel("APP")
+                Spacer(Modifier.height(8.dp))
                 SegmentedListItem(
                     onClick = onOpenAbout,
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                     colors = itemColors,
                     leadingContent = {
                         AdaptiveIconBadge(
@@ -212,7 +534,6 @@ fun SettingsCustomizerScreen(
                 )
             }
         }
-    }
     }
 }
 
@@ -319,7 +640,7 @@ fun DesignCustomizationScreen(
                     }
                 }
 
-                val hasAmoled = currentMode == ThemeMode.DARK
+                val hasAmoled = true
                 val modeGroupCount = if (hasAmoled) 3 else 2
                 SegmentedListItem(
                     onClick = { onMonochromeChange(!monochrome) },
@@ -499,11 +820,11 @@ fun DesignCustomizationScreen(
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     },
-                    supportingContent = { Text("Use Google Sans Flex across the app") },
+                    supportingContent = { Text("Off uses the bold M3 Expressive display font") },
                     trailingContent = {
                         Switch(checked = useGoogleSansFlex, onCheckedChange = null)
                     },
-                    content = { Text("Google Sans Flex", fontWeight = FontWeight.Medium) },
+                    content = { Text("Use default font", fontWeight = FontWeight.Medium) },
                 )
 
                 SegmentedListItem(
@@ -1175,6 +1496,7 @@ private fun CustomSettingsPaletteEditor(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ColorGradientSlider(
     label: String,
@@ -1184,18 +1506,16 @@ private fun ColorGradientSlider(
     thumbColor: Color,
     onFractionChange: (Float) -> Unit,
 ) {
-    var widthPx by remember { mutableFloatStateOf(1f) }
-    val ringColor = MaterialTheme.colorScheme.surfaceContainerLowest
-    val subtleBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -1204,64 +1524,24 @@ private fun ColorGradientSlider(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        // Native Material 3 Expressive Slider with real press/drag animations tinted to the selected color
+        Slider(
+            value = fraction.coerceIn(0f, 1f),
+            onValueChange = { onFractionChange(it.coerceIn(0f, 1f)) },
+            modifier = Modifier.fillMaxWidth(),
+            colors = SliderDefaults.colors(
+                thumbColor = thumbColor,
+                activeTrackColor = thumbColor.copy(alpha = 0.85f),
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ),
+        )
+        // Thin spectrum reference strip beneath the native slider
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
-                .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        onFractionChange((offset.x / widthPx).coerceIn(0f, 1f))
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures { change, _ ->
-                        change.consume()
-                        onFractionChange((change.position.x / widthPx).coerceIn(0f, 1f))
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(30.dp),
-            ) {
-                val trackHeight = 16.dp.toPx()
-                val topY = (size.height - trackHeight) / 2f
-                val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-                drawRoundRect(
-                    brush = brush,
-                    topLeft = Offset(0f, topY),
-                    size = Size(size.width, trackHeight),
-                    cornerRadius = corner,
-                )
-                drawRoundRect(
-                    color = subtleBorder,
-                    topLeft = Offset(0f, topY),
-                    size = Size(size.width, trackHeight),
-                    cornerRadius = corner,
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-                val thumbRadius = 12.dp.toPx()
-                val centerX = (fraction * size.width).coerceIn(thumbRadius, size.width - thumbRadius)
-                val centerY = size.height / 2f
-                drawCircle(
-                    color = Color.Black.copy(alpha = 0.12f),
-                    radius = thumbRadius + 1.dp.toPx(),
-                    center = Offset(centerX, centerY + 1.dp.toPx()),
-                )
-                drawCircle(
-                    color = ringColor,
-                    radius = thumbRadius,
-                    center = Offset(centerX, centerY),
-                )
-                drawCircle(
-                    color = thumbColor,
-                    radius = thumbRadius - 3.dp.toPx(),
-                    center = Offset(centerX, centerY),
-                )
-            }
-        }
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(brush)
+        )
     }
 }

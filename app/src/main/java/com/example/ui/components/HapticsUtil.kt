@@ -7,6 +7,10 @@ import android.os.Vibrator
 import android.os.VibratorManager
 
 object HapticsUtil {
+    // 0 = Off, 1 = Light, 2 = Medium, 3 = Strong
+    @Volatile
+    var intensityLevel: Int = 2
+
     private fun vibrator(context: Context): Vibrator? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -17,32 +21,42 @@ object HapticsUtil {
         }
     }.getOrNull()
 
-    fun click(context: Context) {
+    fun click(context: Context, overrideLevel: Int = intensityLevel) {
+        if (overrideLevel <= 0) return
         val vib = vibrator(context) ?: return
         if (!vib.hasVibrator()) return
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vib.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+                val effect = when (overrideLevel) {
+                    1 -> VibrationEffect.EFFECT_TICK
+                    2 -> VibrationEffect.EFFECT_CLICK
+                    else -> VibrationEffect.EFFECT_HEAVY_CLICK
+                }
+                vib.vibrate(VibrationEffect.createPredefined(effect))
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vib.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
+                val ms = when (overrideLevel) { 1 -> 10L; 2 -> 18L; else -> 30L }
+                vib.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
-                vib.vibrate(18L)
+                vib.vibrate(if (overrideLevel == 1) 10L else if (overrideLevel == 2) 18L else 30L)
             }
         }
     }
 
-    fun heavy(context: Context) {
+    fun heavy(context: Context, overrideLevel: Int = intensityLevel) {
+        if (overrideLevel <= 0) return
         val vib = vibrator(context) ?: return
         if (!vib.hasVibrator()) return
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vib.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
+                val effect = if (overrideLevel == 1) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_HEAVY_CLICK
+                vib.vibrate(VibrationEffect.createPredefined(effect))
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vib.vibrate(VibrationEffect.createOneShot(32L, VibrationEffect.DEFAULT_AMPLITUDE))
+                val ms = when (overrideLevel) { 1 -> 18L; 2 -> 28L; else -> 44L }
+                vib.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
-                vib.vibrate(32L)
+                vib.vibrate(if (overrideLevel == 1) 18L else if (overrideLevel == 2) 28L else 44L)
             }
         }
     }
