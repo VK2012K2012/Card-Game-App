@@ -187,27 +187,13 @@ jobs:
           s5 = replace_once(
               s5,
               "    val statsSubtitle: String,\n) {",
-              """    val statsSubtitle: String,
-    val useDefaultColors: String = "Use default",
-    val useDefaultColorsSubtitle: String = "Dynamic wallpaper colors (Android 12+)",
-    val useDefaultFont: String = "Use default font",
-    val useDefaultFontSubtitle: String = "Use the built-in system sans-serif instead of Google Sans Flex",
-    val deleteLabel: String = "Delete",
-) {""",
+              "    val statsSubtitle: String,\n    val useDefaultColors: String = \"Use default\",\n    val useDefaultColorsSubtitle: String = \"Dynamic wallpaper colors (Android 12+)\",\n    val useDefaultFont: String = \"Use default font\",\n    val useDefaultFontSubtitle: String = \"Use the built-in system sans-serif instead of Google Sans Flex\",\n    val deleteLabel: String = \"Delete\",\n) {",
               "AppStrings fields",
           )
           s5 = replace_once(
               s5,
               '            statsSubtitle = "Локальна історія матчів і результати",\n        )\n\n        val PL = AppStrings(',
-              '''            statsSubtitle = "Локальна історія матчів і результати",
-            useDefaultColors = "Стандартні кольори",
-            useDefaultColorsSubtitle = "Динамічні кольори шпалер (Android 12+)",
-            useDefaultFont = "Стандартний шрифт",
-            useDefaultFontSubtitle = "Використовувати системний шрифт замість Google Sans Flex",
-            deleteLabel = "Видалити",
-        )
-
-        val PL = AppStrings(''',
+              '            statsSubtitle = "Локальна історія матчів і результати",\n            useDefaultColors = "Стандартні кольори",\n            useDefaultColorsSubtitle = "Динамічні кольори шпалер (Android 12+)",\n            useDefaultFont = "Стандартний шрифт",\n            useDefaultFontSubtitle = "Використовувати системний шрифт замість Google Sans Flex",\n            deleteLabel = "Видалити",\n        )\n\n        val PL = AppStrings(',
               "AppStrings UK values",
           )
           p5.write_text(s5, encoding="utf-8")
@@ -317,62 +303,8 @@ jobs:
           )
           s6 = replace_once(
               s6,
-              """    var menuExpanded by remember { mutableStateOf(false) }
-    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-        else MaterialTheme.colorScheme.surfaceContainerHigh
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-
-    Box(modifier = modifier) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = bgColor,
-            border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = { menuExpanded = true },
-                ),
-        ) {""",
-              """    var menuExpanded by remember { mutableStateOf(false) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 8.dp else 18.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "savedPaletteCorner",
-    )
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "savedPaletteScale",
-    )
-    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-        else MaterialTheme.colorScheme.surfaceContainerHigh
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-
-    Box(modifier = modifier) {
-        Surface(
-            shape = RoundedCornerShape(cornerRadius),
-            color = bgColor,
-            border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
-                }
-                .clip(RoundedCornerShape(cornerRadius))
-                .combinedClickable(
-                    interactionSource = interactionSource,
-                    indication = androidx.compose.material3.ripple(),
-                    onClick = onClick,
-                    onLongClick = { menuExpanded = true },
-                ),
-        ) {""",
+              "    var menuExpanded by remember { mutableStateOf(false) }\n    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)\n        else MaterialTheme.colorScheme.surfaceContainerHigh\n    val borderColor = if (selected) MaterialTheme.colorScheme.primary\n        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)\n\n    Box(modifier = modifier) {\n        Surface(\n            shape = RoundedCornerShape(18.dp),\n            color = bgColor,\n            border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),\n            modifier = Modifier\n                .fillMaxWidth()\n                .clip(RoundedCornerShape(18.dp))\n                .combinedClickable(\n                    onClick = onClick,\n                    onLongClick = { menuExpanded = true },\n                ),\n        ) {",
+              "    var menuExpanded by remember { mutableStateOf(false) }\n    val interactionSource = remember { MutableInteractionSource() }\n    val isPressed by interactionSource.collectIsPressedAsState()\n    val cornerRadius by animateDpAsState(\n        targetValue = if (isPressed) 8.dp else 18.dp,\n        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),\n        label = \"savedPaletteCorner\",\n    )\n    val pressScale by animateFloatAsState(\n        targetValue = if (isPressed) 0.94f else 1f,\n        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),\n        label = \"savedPaletteScale\",\n    )\n    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)\n        else MaterialTheme.colorScheme.surfaceContainerHigh\n    val borderColor = if (selected) MaterialTheme.colorScheme.primary\n        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)\n\n    Box(modifier = modifier) {\n        Surface(\n            shape = RoundedCornerShape(cornerRadius),\n            color = bgColor,\n            border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),\n            modifier = Modifier\n                .fillMaxWidth()\n                .graphicsLayer {\n                    scaleX = pressScale\n                    scaleY = pressScale\n                }\n                .clip(RoundedCornerShape(cornerRadius))\n                .combinedClickable(\n                    interactionSource = interactionSource,\n                    indication = androidx.compose.material3.ripple(),\n                    onClick = onClick,\n                    onLongClick = { menuExpanded = true },\n                ),\n        ) {",
               "SavedCustomPaletteTile press animation",
           )
           s6 = replace_once(
