@@ -23,6 +23,7 @@ jobs:
           set -euo pipefail
           unzip -o "Card-Game-App-v1.6.0-patch (1).zip" -d .
           sed -i 's/exportSchema = true/exportSchema = false/' app/src/main/java/com/example/data/AppDatabase.kt
+          sed -i 's/,,/,/g' app/src/main/java/com/example/ui/i18n/AppStrings.kt
           grep -n 'versionName' app/build.gradle.kts
           grep -n 'versionCode' app/build.gradle.kts
           grep -q 'versionName = "1.6.0"' app/build.gradle.kts
