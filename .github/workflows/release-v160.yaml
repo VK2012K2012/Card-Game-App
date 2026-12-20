@@ -21,7 +21,7 @@ jobs:
       - name: Apply v1.6.0 patch files
         run: |
           set -euo pipefail
-          unzip -o "Card-Game-App-v1.6.0-patch.zip" -d .
+          unzip -o "Card-Game-App-v1.6.0-patch (1).zip" -d .
           grep -n 'versionName' app/build.gradle.kts
           grep -n 'versionCode' app/build.gradle.kts
           grep -q 'versionName = "1.6.0"' app/build.gradle.kts
@@ -67,7 +67,7 @@ jobs:
           rm -f /tmp/release.jks
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -f "Card-Game-App-v1.6.0-patch.zip"
+          rm -f "Card-Game-App-v1.6.0-patch (1).zip" "Card-Game-App-v1.6.0-patch.zip"
           git add -A
           git reset -- .github/workflows Card-Game-Hub-v1.6.0.apk
           git commit -m "Release Card Game Hub v1.6.0" || echo "No changes to commit"
@@ -94,5 +94,4 @@ jobs:
             - Added Room v2 -> v3 migration with winStreak, bestStreak, and lastPlayedGame tracking
             - Added Wi-Fi Direct, Classic Bluetooth RFCOMM, and Google Nearby Connections transports in P2pSessionManager + Manifest permissions
             - Full 7-language localization across Onboarding, Statistics, and all 8 CardGameSessionScreen games (no Russian)
-
           files: Card-Game-Hub-v1.6.0.apk
