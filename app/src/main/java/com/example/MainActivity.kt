@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.ui.components.SoundManager
+import com.example.ui.components.MotionScale
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color as AndroidColor
@@ -222,6 +224,10 @@ class MainActivity : ComponentActivity() {
             }
 
             var appLanguageTag by remember { mutableStateOf(ThemePreferences.readLanguage(appearancePreferences)) }
+            LaunchedEffect(Unit) {
+                SoundManager.enabled = ThemePreferences.readSoundEnabled(appearancePreferences)
+                MotionScale.speedLevel = ThemePreferences.readAnimationSpeed(appearancePreferences)
+            }
 
             fun updateLanguage(tag: String) {
                 appLanguageTag = tag
@@ -484,6 +490,8 @@ class MainActivity : ComponentActivity() {
                         onSystemThemeChange = ::updateSystemTheme,
                         onAmoledBlackChange = ::updateAmoledBlack,
                         onPaletteChange = ::updatePalette,
+                        initialLanguage = appLanguageTag,
+                        onLanguageChange = ::updateLanguage,
                         onFinish = {
                             appearancePreferences.edit().putBoolean(ONBOARDING_SEEN_KEY, true).apply()
                             showOnboarding = false

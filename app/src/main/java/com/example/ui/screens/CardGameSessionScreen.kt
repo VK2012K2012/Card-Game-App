@@ -76,6 +76,8 @@ import com.example.durak.model.Suit
 import com.example.ui.components.CardBackGraphic
 import com.example.ui.components.ExpressiveBackButton
 import com.example.ui.components.HapticsUtil
+import com.example.ui.components.SoundManager
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.components.PlayingCardView
 import com.example.ui.components.TableChoiceChip
 import com.example.ui.components.TableFeltBackground
@@ -103,7 +105,9 @@ fun CardGameSessionScreen(
     playerCount: Int,
     onBack: () -> Unit,
 ) {
-    val names = remember(playerCount) { listOf("You") + (2..playerCount).map { "Bot ${it - 1}" } }
+    val sStrings = LocalAppStrings.current
+    val names = remember(playerCount, sStrings) { listOf(sStrings.sessionYou) + (2..playerCount).map { "${sStrings.sessionBotPrefix} ${it - 1}" } }
+    LaunchedEffect(gameId) { SoundManager.playCardDeal() }
     when (gameId) {
         CardGameId.CRAZY_EIGHTS -> CrazyEightsSession(names, onBack)
         CardGameId.WAR -> WarSession(names, onBack)
@@ -136,9 +140,10 @@ private fun SessionHeader(title: String, subtitle: String, onBack: () -> Unit) {
         ExpressiveBackButton(
             onClick = {
                 HapticsUtil.click(hapticContext)
+                SoundManager.playTap()
                 onBack()
             },
-            contentDescription = "Leave match",
+            contentDescription = LocalAppStrings.current.sessionLeaveMatch,
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -317,7 +322,7 @@ private fun HandTrayForGame(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Text(
-                        text = "$cardCount cards",
+                        text = String.format(LocalAppStrings.current.sessionCardsFmt, cardCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = tableAccentTextColor(),
                         fontWeight = FontWeight.ExtraBold,
@@ -333,34 +338,39 @@ private fun HandTrayForGame(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WinnerDialog(text: String, onPlayAgain: (() -> Unit)? = null, onBack: () -> Unit) {
+    val wStrings = LocalAppStrings.current
+    LaunchedEffect(text) {
+        val won = text.contains("win", ignoreCase = true) || text.contains("you", ignoreCase = true) || text.contains("won", ignoreCase = true)
+        if (won) SoundManager.playWin() else SoundManager.playLose()
+    }
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Match complete", fontWeight = FontWeight.ExtraBold) },
+        title = { Text(wStrings.sessionMatchComplete, fontWeight = FontWeight.ExtraBold) },
         text = { Text(text) },
         dismissButton = if (onPlayAgain != null) {
             {
                 Button(
-                    onClick = onBack,
+                    onClick = { SoundManager.playTap(); onBack() },
                     shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
-                ) { Text("Library") }
+                ) { Text(wStrings.sessionLibrary) }
             }
         } else null,
         confirmButton = {
             Button(
-                onClick = onPlayAgain ?: onBack,
+                onClick = { SoundManager.playCardDeal(); (onPlayAgain ?: onBack)() },
                 shapes = ButtonDefaults.shapes(),
-            ) { Text(if (onPlayAgain != null) "Play again" else "Back to library") }
+            ) { Text(if (onPlayAgain != null) wStrings.sessionPlayAgain else wStrings.sessionBackToLibrary) }
         },
     )
 }
 
 @Composable
 private fun SuitPickerDialog(
-    title: String = "Choose a suit",
+    title: String = LocalAppStrings.current.sessionChooseSuit,
     selectedSuit: Suit? = null,
     onPick: (Suit) -> Unit,
     onDismiss: () -> Unit,

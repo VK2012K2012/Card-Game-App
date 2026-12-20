@@ -11,7 +11,10 @@ data class GameStatsEntity(
     val totalLossesDurak: Int = 0,
     val totalBitoClears: Int = 0,
     val totalTrumpsPlayed: Int = 0,
-    val selectedDeckSize: Int = 36
+    val selectedDeckSize: Int = 36,
+    val winStreak: Int = 0,
+    val bestStreak: Int = 0,
+    val lastPlayedGame: String = "",
 )
 
 @Entity(tableName = "match_history")

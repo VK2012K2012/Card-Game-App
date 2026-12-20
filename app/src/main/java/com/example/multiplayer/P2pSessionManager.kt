@@ -1,5 +1,6 @@
 package com.example.multiplayer
 
+import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,13 +34,14 @@ data class P2pSessionSnapshot(
 )
 
 /**
- * Coordinates peer-to-peer room lifecycle over any [P2pTransport].
- * Defaults to [LocalLoopbackP2pTransport] so turn serialization and lobby state
- * work offline before wiring Wi-Fi Direct or Google Nearby Connections.
+ * Coordinates peer-to-peer room lifecycle across Wi-Fi Direct, Bluetooth,
+ * Google Nearby Connections, or local offline loopback.
  */
 class P2pSessionManager(
-    private val transport: P2pTransport = LocalLoopbackP2pTransport(),
+    initialTransport: P2pTransport = LocalLoopbackP2pTransport(),
 ) {
+    private var transport: P2pTransport = initialTransport
+
     private val _snapshot = MutableStateFlow(
         P2pSessionSnapshot(
             transportKind = transport.kind,
@@ -52,6 +54,34 @@ class P2pSessionManager(
 
     fun setOnEnvelopeListener(listener: ((P2pEnvelope) -> Unit)?) {
         onEnvelopeListener = listener
+    }
+
+    fun selectTransport(kind: P2pTransportKind, context: Context? = null) {
+        if (transport.kind == kind) return
+        transport.stop()
+        transport = when (kind) {
+            P2pTransportKind.WIFI_DIRECT ->
+                if (context != null) WifiDirectP2pTransport(context) else LocalLoopbackP2pTransport()
+            P2pTransportKind.BLUETOOTH ->
+                if (context != null) BluetoothP2pTransport(context) else LocalLoopbackP2pTransport()
+            P2pTransportKind.NEARBY_CONNECTIONS -> NearbyConnectionsTransport()
+            P2pTransportKind.LOCAL_LOOPBACK -> LocalLoopbackP2pTransport()
+        }
+        val peers = (transport as? BluetoothP2pTransport)?.bondedPeers().orEmpty()
+        _snapshot.update {
+            it.copy(
+                transportKind = kind,
+                connectionState = transport.state,
+                activeRoom = null,
+                discoveredPeers = peers,
+                lastError = null,
+            )
+        }
+    }
+
+    fun refreshBluetoothPeers() {
+        val bt = transport as? BluetoothP2pTransport ?: return
+        _snapshot.update { it.copy(discoveredPeers = bt.bondedPeers()) }
     }
 
     fun hostRoom(
@@ -85,11 +115,18 @@ class P2pSessionManager(
         sessionId: String,
         hostName: String,
         gameId: String,
+        targetAddress: String? = null,
     ) {
         val normalizedId = sessionId.trim().uppercase()
         if (normalizedId.isEmpty()) {
             _snapshot.update { it.copy(lastError = "Invalid room code") }
             return
+        }
+        if (!targetAddress.isNullOrBlank()) {
+            when (val current = transport) {
+                is WifiDirectP2pTransport -> current.setTargetHostAddress(targetAddress)
+                is BluetoothP2pTransport -> current.selectTargetDevice(targetAddress)
+            }
         }
         transport.joinHost(normalizedId) { envelope ->
             _snapshot.update { it.copy(packetsReceived = it.packetsReceived + 1) }

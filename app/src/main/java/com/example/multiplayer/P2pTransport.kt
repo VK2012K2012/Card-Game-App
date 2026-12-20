@@ -2,6 +2,7 @@ package com.example.multiplayer
 
 enum class P2pTransportKind {
     WIFI_DIRECT,
+    BLUETOOTH,
     NEARBY_CONNECTIONS,
     LOCAL_LOOPBACK,
 }
@@ -26,7 +27,7 @@ interface P2pTransport {
 
 /**
  * In-memory loopback transport for offline verification of game turn sync
- * before wiring platform Wi-Fi Direct or Google Nearby Connections SDKs.
+ * before wiring platform Wi-Fi Direct, Bluetooth, or Google Nearby Connections.
  */
 class LocalLoopbackP2pTransport : P2pTransport {
     override val kind: P2pTransportKind = P2pTransportKind.LOCAL_LOOPBACK

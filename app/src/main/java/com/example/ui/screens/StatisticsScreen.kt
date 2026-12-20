@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.GameStatsEntity
 import com.example.data.MatchHistoryEntity
+import com.example.ui.components.MotionScale
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.ExpressiveCorners
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
@@ -48,6 +52,7 @@ fun StatisticsScreen(
     stats: GameStatsEntity,
     matchHistory: List<MatchHistoryEntity>,
 ) {
+    val strings = LocalAppStrings.current
     val winRate = if (stats.totalGamesPlayed == 0) 0 else stats.totalWins * 100 / stats.totalGamesPlayed
     val recentMatches = remember(matchHistory) { matchHistory.take(25) }
     val perGameCounts = remember(matchHistory) {
@@ -68,20 +73,20 @@ fun StatisticsScreen(
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
-                    text = "YOUR ACTIVITY",
+                    text = strings.statsKicker,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp,
                 )
                 Text(
-                    text = "Your game record.",
+                    text = strings.statsTitle,
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Every match, all in one place.",
+                    text = strings.statsSubtitle,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -93,12 +98,14 @@ fun StatisticsScreen(
                 wins = stats.totalWins,
                 games = stats.totalGamesPlayed,
                 losses = stats.totalLossesDurak,
+                winStreak = stats.winStreak,
+                bestStreak = stats.bestStreak,
             )
         }
         if (perGameCounts.isNotEmpty()) {
             item(key = "gameBreakdownHeader") {
                 Text(
-                    text = "By game",
+                    text = strings.statsByGame,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
@@ -130,7 +137,7 @@ fun StatisticsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("Recent matches", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(strings.statsRecentMatches, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                 Text("${recentMatches.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -155,7 +162,15 @@ private fun RecordSummary(
     wins: Int,
     games: Int,
     losses: Int,
+    winStreak: Int,
+    bestStreak: Int,
 ) {
+    val strings = LocalAppStrings.current
+    val animatedProgress by animateFloatAsState(
+        targetValue = (winRate / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = MotionScale.durationMs(520)),
+        label = "statsWinRateProgress",
+    )
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = ExpressiveCorners.ExtraExtraLarge,
@@ -185,9 +200,9 @@ private fun RecordSummary(
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("All games", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text(strings.statsAllGames, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        if (games == 0) "Your first match starts the record." else "Your matches, together in one place.",
+                        if (games == 0) strings.statsFirstMatchHint else strings.statsAllInOneHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -199,11 +214,11 @@ private fun RecordSummary(
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Win rate", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("$wins of $games", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text(strings.statsWinRate, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(String.format(strings.statsOfFmt, wins, games), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
                 LinearWavyProgressIndicator(
-                    progress = { (winRate / 100f).coerceIn(0f, 1f) },
+                    progress = { animatedProgress },
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -214,9 +229,10 @@ private fun RecordSummary(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                SummaryNumber("Games", games.toString())
-                SummaryNumber("Wins", wins.toString())
-                SummaryNumber("Durak losses", losses.toString())
+                SummaryNumber(strings.statsGames, games.toString())
+                SummaryNumber(strings.statsWins, wins.toString())
+                SummaryNumber(strings.statsDurakLosses, losses.toString())
+                SummaryNumber(strings.statsStreak, "$winStreak/$bestStreak")
             }
         }
     }
@@ -232,6 +248,7 @@ private fun SummaryNumber(label: String, value: String) {
 
 @Composable
 private fun EmptyHistory() {
+    val strings = LocalAppStrings.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -255,9 +272,9 @@ private fun EmptyHistory() {
                     )
                 }
             }
-            Text("No matches yet", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(strings.statsNoMatchesTitle, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                "Play a card game and your results will appear here.",
+                strings.statsNoMatchesSubtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -268,8 +285,13 @@ private fun EmptyHistory() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MatchHistoryRow(match: MatchHistoryEntity, index: Int, count: Int) {
+    val strings = LocalAppStrings.current
     val isDraw = match.playerPosition == "Draw"
-    val resultText = if (match.isWin) "WIN" else if (isDraw) "DRAW" else "LOSS"
+    val resultText = when {
+        match.isWin -> strings.statsResultWin
+        isDraw -> strings.statsResultDraw
+        else -> strings.statsResultLoss
+    }
     val resultContainer = when {
         match.isWin -> MaterialTheme.colorScheme.primaryContainer
         isDraw -> MaterialTheme.colorScheme.secondaryContainer
@@ -280,6 +302,7 @@ private fun MatchHistoryRow(match: MatchHistoryEntity, index: Int, count: Int) {
         isDraw -> MaterialTheme.colorScheme.onSecondaryContainer
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val botWord = if (match.opponentCount == 1) strings.statsBotSingular else strings.statsBotPlural
 
     SegmentedListItem(
         onClick = {},
@@ -290,7 +313,7 @@ private fun MatchHistoryRow(match: MatchHistoryEntity, index: Int, count: Int) {
         },
         supportingContent = {
             Text(
-                "${match.opponentCount} bot${if (match.opponentCount == 1) "" else "s"} · ${match.botDifficulty} · ${match.roundsPlayed} rounds",
+                "${match.opponentCount} $botWord · ${match.botDifficulty} · ${match.roundsPlayed} ${strings.statsRoundsLabel}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },

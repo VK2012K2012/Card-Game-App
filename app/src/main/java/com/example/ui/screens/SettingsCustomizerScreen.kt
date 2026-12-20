@@ -121,6 +121,8 @@ import com.example.BuildConfig
 import com.example.NavigationAppearance
 import com.example.ui.theme.CustomPalette
 import com.example.ui.components.HapticsUtil
+import com.example.ui.components.MotionScale
+import com.example.ui.components.SoundManager
 import com.example.ui.i18n.LocalAppStrings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -381,6 +383,8 @@ fun SettingsCustomizerScreen(
                                 onCheckedChange = {
                                     animationSpeed = speed
                                     com.example.ui.theme.ThemePreferences.writeAnimationSpeed(prefs, speed)
+                                    MotionScale.speedLevel = speed
+                                    SoundManager.playTap()
                                     HapticsUtil.click(ctx)
                                 },
                                 shapes = when (index) {
@@ -418,6 +422,8 @@ fun SettingsCustomizerScreen(
                         onClick = {
                             soundEnabled = !soundEnabled
                             com.example.ui.theme.ThemePreferences.writeSoundEnabled(prefs, soundEnabled)
+                                SoundManager.enabled = soundEnabled
+                                if (soundEnabled) SoundManager.playTap()
                             HapticsUtil.click(ctx)
                         },
                         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
@@ -1775,12 +1781,16 @@ private fun SavedCustomPaletteTile(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 8.dp else 18.dp,
+        targetValue = when {
+            isPressed -> 12.dp
+            selected -> 22.dp
+            else -> 18.dp
+        },
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "savedPaletteCorner",
     )
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
+        targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "savedPaletteScale",
     )

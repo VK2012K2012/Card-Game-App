@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -11,14 +12,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -33,22 +37,22 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SmartToy
@@ -87,19 +91,23 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.HapticsUtil
+import com.example.ui.components.MotionScale
+import com.example.ui.components.SoundManager
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.PaletteCatalog
 import com.example.ui.theme.PaletteOption
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.palettePreviewTones
-import com.example.ui.theme.previewOnColor
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+private const val TOTAL_ONBOARDING_STEPS = 3
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -113,6 +121,8 @@ fun CardGameOnboardingDialog(
     onAmoledBlackChange: (Boolean) -> Unit,
     onPaletteChange: (PaletteOption) -> Unit,
     onFinish: () -> Unit,
+    initialLanguage: String = "",
+    onLanguageChange: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var step by remember { mutableIntStateOf(0) }
@@ -120,6 +130,7 @@ fun CardGameOnboardingDialog(
     var selectedSystemColors by remember { mutableStateOf(initialSystemTheme) }
     var selectedAmoledBlack by remember { mutableStateOf(initialAmoledBlack) }
     var selectedPalette by remember { mutableStateOf(initialPalette) }
+    var selectedLanguage by remember { mutableStateOf(initialLanguage) }
 
     fun setMode(mode: ThemeMode) {
         selectedMode = mode
@@ -144,9 +155,13 @@ fun CardGameOnboardingDialog(
         onPaletteChange(palette)
     }
 
-    BackHandler(enabled = step > 0) { step = 0 }
+    fun setLanguage(tag: String) {
+        selectedLanguage = tag
+        onLanguageChange(tag)
+    }
 
-    // Inline full-screen Material 3 Expressive surface (shows immediately on Frame 1, no delayed Dialog window)
+    BackHandler(enabled = step > 0) { step = (step - 1).coerceAtLeast(0) }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -177,53 +192,84 @@ fun CardGameOnboardingDialog(
                         letterSpacing = 0.8.sp,
                     )
                 }
-                OnboardingStepIndicator(currentStep = step, totalSteps = 2)
+                OnboardingStepIndicator(currentStep = step, totalSteps = TOTAL_ONBOARDING_STEPS)
             }
 
-            val stepOffsetSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-            val stepFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-            val stepFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            val slideDuration = MotionScale.durationMs(340)
+            val fadeDuration = MotionScale.durationMs(240)
             AnimatedContent(
                 targetState = step,
                 modifier = Modifier.weight(1f),
                 transitionSpec = {
                     val forward = targetState > initialState
                     (slideInHorizontally(
-                        initialOffsetX = { width -> if (forward) width / 3 else -width / 3 },
-                        animationSpec = stepOffsetSpec,
-                    ) + fadeIn(stepFadeIn)).togetherWith(
+                        initialOffsetX = { width -> if (forward) width / 2 else -width / 2 },
+                        animationSpec = tween(slideDuration, easing = FastOutSlowInEasing),
+                    ) + fadeIn(tween(fadeDuration))).togetherWith(
                         slideOutHorizontally(
-                            targetOffsetX = { width -> if (forward) -width / 3 else width / 3 },
-                            animationSpec = stepOffsetSpec,
-                        ) + fadeOut(stepFadeOut),
+                            targetOffsetX = { width -> if (forward) -width / 2 else width / 2 },
+                            animationSpec = tween(slideDuration, easing = FastOutSlowInEasing),
+                        ) + fadeOut(tween(fadeDuration / 2)),
                     )
                 },
                 label = "onboarding-step",
             ) { currentStep ->
                 when (currentStep) {
                     0 -> WelcomeStep()
+                    1 -> LanguageStep(
+                        selectedLanguage = selectedLanguage,
+                        onLanguageSelect = { tag ->
+                            HapticsUtil.click(context)
+                            SoundManager.playTap()
+                            setLanguage(tag)
+                        },
+                    )
                     else -> CustomizeStep(
                         selectedMode = selectedMode,
                         selectedPalette = selectedPalette,
                         systemColors = selectedSystemColors,
                         amoledBlack = selectedAmoledBlack,
-                        onModeChange = ::setMode,
-                        onSystemColorsChange = ::setSystemColors,
-                        onAmoledBlackChange = ::setAmoledBlack,
-                        onPaletteChange = ::setPalette,
+                        onModeChange = {
+                            HapticsUtil.click(context)
+                            SoundManager.playTap()
+                            setMode(it)
+                        },
+                        onSystemColorsChange = {
+                            HapticsUtil.click(context)
+                            SoundManager.playTap()
+                            setSystemColors(it)
+                        },
+                        onAmoledBlackChange = {
+                            HapticsUtil.click(context)
+                            SoundManager.playTap()
+                            setAmoledBlack(it)
+                        },
+                        onPaletteChange = {
+                            HapticsUtil.click(context)
+                            SoundManager.playTap()
+                            setPalette(it)
+                        },
                     )
                 }
             }
 
             OnboardingActions(
                 step = step,
+                totalSteps = TOTAL_ONBOARDING_STEPS,
                 onBack = {
                     HapticsUtil.click(context)
-                    step = 0
+                    SoundManager.playTap()
+                    step = (step - 1).coerceAtLeast(0)
                 },
                 onContinue = {
                     HapticsUtil.click(context)
-                    if (step == 0) step = 1 else onFinish()
+                    if (step < TOTAL_ONBOARDING_STEPS - 1) {
+                        SoundManager.playCardDeal()
+                        step += 1
+                    } else {
+                        SoundManager.playWin()
+                        onFinish()
+                    }
                 },
             )
         }
@@ -262,9 +308,11 @@ private fun OnboardingStepIndicator(currentStep: Int, totalSteps: Int) {
 @Composable
 private fun OnboardingActions(
     step: Int,
+    totalSteps: Int,
     onBack: () -> Unit,
     onContinue: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val continueInteractions = remember { MutableInteractionSource() }
     val backInteractions = remember { MutableInteractionSource() }
     val continuePressed by continueInteractions.collectIsPressedAsState()
@@ -273,42 +321,25 @@ private fun OnboardingActions(
     val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
 
     val continueScale by animateFloatAsState(
-        targetValue = if (continuePressed) 0.96f else 1f,
+        targetValue = if (continuePressed) 0.97f else 1f,
         animationSpec = fastSpatialFloat,
         label = "continue-scale",
     )
-    // Fully rounded pill by default (36.dp), tight contrasting corners on press (14.dp) — Pixel Setup feel
+    // Morph corners gently on press while keeping primary brand colors (no white flash!)
     val continueCorner by animateDpAsState(
-        targetValue = if (continuePressed) 14.dp else 36.dp,
+        targetValue = if (continuePressed) 16.dp else 36.dp,
         animationSpec = fastSpatialDp,
         label = "continue-corner",
     )
-    val continueBg by animateColorAsState(
-        targetValue = if (continuePressed) {
-            MaterialTheme.colorScheme.onBackground
-        } else {
-            MaterialTheme.colorScheme.primary
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
-        label = "continue-bg",
-    )
-    val continueFg by animateColorAsState(
-        targetValue = if (continuePressed) {
-            MaterialTheme.colorScheme.background
-        } else {
-            MaterialTheme.colorScheme.onPrimary
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
-        label = "continue-fg",
-    )
     val backCorner by animateDpAsState(
-        targetValue = if (backPressed) 14.dp else 36.dp,
+        targetValue = if (backPressed) 16.dp else 36.dp,
         animationSpec = fastSpatialDp,
         label = "back-corner",
     )
+    val isLastStep = step == totalSteps - 1
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(68.dp),
+        modifier = Modifier.fillMaxWidth().height(64.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -321,7 +352,7 @@ private fun OnboardingActions(
                 contentPadding = PaddingValues(0.dp),
                 interactionSource = backInteractions,
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.onboardingBack)
             }
         }
         Button(
@@ -332,14 +363,14 @@ private fun OnboardingActions(
             onClick = onContinue,
             shape = RoundedCornerShape(continueCorner),
             colors = ButtonDefaults.buttonColors(
-                containerColor = continueBg,
-                contentColor = continueFg,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
             contentPadding = PaddingValues(horizontal = 24.dp),
             interactionSource = continueInteractions,
         ) {
             Text(
-                text = if (step == 0) "Continue" else "Start playing",
+                text = if (isLastStep) strings.onboardingStartPlaying else strings.onboardingContinue,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -350,11 +381,12 @@ private fun OnboardingActions(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WelcomeStep() {
+    val strings = LocalAppStrings.current
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     val copyProgress by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
+        animationSpec = tween(MotionScale.durationMs(480), easing = FastOutSlowInEasing),
         label = "welcome-copy-entrance",
     )
 
@@ -368,13 +400,13 @@ private fun WelcomeStep() {
         Column(
             modifier = Modifier.graphicsLayer {
                 alpha = copyProgress.coerceIn(0f, 1f)
-                translationY = (1f - copyProgress) * 20f
+                translationY = (1f - copyProgress) * 24f
             },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Your table\nis ready.",
+                text = strings.onboardingWelcomeTitle,
                 style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -382,7 +414,7 @@ private fun WelcomeStep() {
                 lineHeight = 46.sp,
             )
             Text(
-                text = "Durak, Hearts, Spades, Blackjack and more — offline, crisp, and built for Material 3 Expressive.",
+                text = strings.onboardingWelcomeSubtitle,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -393,9 +425,100 @@ private fun WelcomeStep() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FeaturePill(icon = Icons.Default.Style, label = "7 games")
-                FeaturePill(icon = Icons.Default.SmartToy, label = "Smart bots")
-                FeaturePill(icon = Icons.Default.Palette, label = "Your colors")
+                FeaturePill(icon = Icons.Default.Style, label = strings.onboardingPillGames)
+                FeaturePill(icon = Icons.Default.SmartToy, label = strings.onboardingPillBots)
+                FeaturePill(icon = Icons.Default.Palette, label = strings.onboardingPillColors)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LanguageStep(
+    selectedLanguage: String,
+    onLanguageSelect: (String) -> Unit,
+) {
+    val strings = LocalAppStrings.current
+    val languages = remember(strings) {
+        listOf(
+            "" to strings.themeSystem,
+            "en" to "English",
+            "uk" to "Українська",
+            "pl" to "Polski",
+            "de" to "Deutsch",
+            "es" to "Español",
+            "fr" to "Français",
+            "it" to "Italiano",
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            modifier = Modifier.size(52.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Language,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = strings.onboardingLanguageTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = strings.onboardingLanguageSubtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
+            languages.forEachIndexed { index, (tag, name) ->
+                val selected = selectedLanguage == tag
+                SegmentedListItem(
+                    onClick = { onLanguageSelect(tag) },
+                    shapes = ListItemDefaults.segmentedShapes(index = index, count = languages.size),
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                    ),
+                    trailingContent = {
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    },
+                    content = {
+                        Text(
+                            text = name,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                )
             }
         }
     }
@@ -433,7 +556,7 @@ private fun FeaturePill(icon: ImageVector, label: String) {
 private fun PixelExpressiveCardHero(entered: Boolean) {
     val fanProgress by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
+        animationSpec = tween(MotionScale.durationMs(580), easing = FastOutSlowInEasing),
         label = "hero-fan",
     )
     val infinite = rememberInfiniteTransition(label = "hero-ambient")
@@ -441,7 +564,7 @@ private fun PixelExpressiveCardHero(entered: Boolean) {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = MotionScale.durationMs(3200), easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "hero-breath",
@@ -467,13 +590,12 @@ private fun PixelExpressiveCardHero(entered: Boolean) {
     val glowSecondary = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.48f)
 
     Box(
-        modifier = Modifier.size(268.dp),
+        modifier = Modifier.size(252.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Large Pixel-style scalloped expressive medallion backdrop
         Box(
             modifier = Modifier
-                .size(252.dp)
+                .size(236.dp)
                 .graphicsLayer {
                     val s = 0.90f + 0.10f * fanProgress + 0.02f * breath
                     scaleX = s
@@ -490,10 +612,9 @@ private fun PixelExpressiveCardHero(entered: Boolean) {
                 )
         )
 
-        // Left fanned card (Spades)
         Surface(
             modifier = Modifier
-                .size(width = 116.dp, height = 166.dp)
+                .size(width = 110.dp, height = 158.dp)
                 .graphicsLayer {
                     translationX = -54f * fanProgress * density * 0.35f
                     translationY = 14f * fanProgress
@@ -514,10 +635,9 @@ private fun PixelExpressiveCardHero(entered: Boolean) {
             }
         }
 
-        // Right fanned card (Clubs)
         Surface(
             modifier = Modifier
-                .size(width = 116.dp, height = 166.dp)
+                .size(width = 110.dp, height = 158.dp)
                 .graphicsLayer {
                     translationX = 54f * fanProgress * density * 0.35f
                     translationY = 16f * fanProgress
@@ -538,10 +658,9 @@ private fun PixelExpressiveCardHero(entered: Boolean) {
             }
         }
 
-        // Center hero card (Ace of Hearts)
         Surface(
             modifier = Modifier
-                .size(width = 138.dp, height = 194.dp)
+                .size(width = 132.dp, height = 186.dp)
                 .graphicsLayer {
                     translationY = (-6f + breath * -5f) * fanProgress
                 },
@@ -563,13 +682,13 @@ private fun PixelExpressiveCardHero(entered: Boolean) {
                 }
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(54.dp)
                         .align(Alignment.CenterHorizontally)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("♥", fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("♥", fontSize = 32.sp, color = MaterialTheme.colorScheme.primary)
                 }
                 Text(
                     text = "A",
@@ -595,90 +714,174 @@ private fun CustomizeStep(
     onAmoledBlackChange: (Boolean) -> Unit,
     onPaletteChange: (PaletteOption) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
+    val itemColors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    val modeOptions = remember(strings) {
+        listOf(
+            Triple(ThemeMode.SYSTEM, strings.themeSystem, Icons.Default.BrightnessAuto),
+            Triple(ThemeMode.LIGHT, strings.themeLight, Icons.Default.LightMode),
+            Triple(ThemeMode.DARK, strings.themeDark, Icons.Default.DarkMode),
+        )
+    }
+
     Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Make it yours",
+                text = strings.onboardingCustomizeTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Theme mode and colors stay separate — change anytime in Settings.",
+                text = strings.onboardingCustomizeSubtitle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        // Theme Mode (separate from colors)
-        Text("THEME", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        Row(
+        // Exact connected Theme Mode + AMOLED block copied from SettingsCustomizerScreen
+        Text(strings.themeModeLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            val hapticCtx = LocalContext.current
-            val modes = listOf(ThemeMode.SYSTEM to "Auto", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark")
-            modes.forEachIndexed { index, (mode, label) ->
-                ToggleButton(
-                    checked = selectedMode == mode,
-                    onCheckedChange = {
-                        HapticsUtil.click(hapticCtx)
-                        onModeChange(mode)
-                    },
-                    shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    colors = ToggleButtonDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+            Surface(
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .semantics { role = Role.RadioButton },
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 ) {
-                    Text(label)
+                    modeOptions.forEachIndexed { index, (mode, label, icon) ->
+                        ToggleButton(
+                            checked = selectedMode == mode,
+                            onCheckedChange = { onModeChange(mode) },
+                            shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                modeOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                            colors = ToggleButtonDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { role = Role.RadioButton },
+                        ) {
+                            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
+            SegmentedListItem(
+                onClick = { onAmoledBlackChange(!amoledBlack) },
+                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                colors = itemColors,
+                leadingContent = {
+                    Surface(
+                        modifier = Modifier.size(36.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.DarkMode,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
+                supportingContent = { Text(strings.amoledSubtitle) },
+                trailingContent = { Switch(checked = amoledBlack, onCheckedChange = null) },
+                content = { Text(strings.amoledTitle, fontWeight = FontWeight.Medium) },
+            )
         }
-        SegmentedListItem(
-            onClick = { onAmoledBlackChange(!amoledBlack) },
-            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            leadingContent = { Icon(Icons.Default.DarkMode, contentDescription = null) },
-            supportingContent = { Text("True black #000000 when dark theme is active") },
-            trailingContent = { Switch(checked = amoledBlack, onCheckedChange = null) },
-            content = { Text("AMOLED black") },
-        )
 
-        // Colors (separate from theme mode!)
-        Text("COLORS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        SegmentedListItem(
-            onClick = { onSystemColorsChange(!systemColors) },
-            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            supportingContent = { Text("Use system default colors") },
-            trailingContent = { Switch(checked = systemColors, onCheckedChange = null) },
-            content = { Text("Default colors") },
-        )
-        if (!systemColors) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                modifier = Modifier.heightIn(min = 140.dp, max = 210.dp),
-                contentPadding = PaddingValues(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        // Exact connected Default colors + ALL palettes grid copied from SettingsCustomizerScreen
+        Text(strings.colorsLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
+            SegmentedListItem(
+                onClick = { onSystemColorsChange(!systemColors) },
+                shapes = if (systemColors) {
+                    ListItemDefaults.segmentedShapes(index = 0, count = 1)
+                } else {
+                    ListItemDefaults.segmentedShapes(index = 0, count = 2)
+                },
+                colors = itemColors,
+                leadingContent = {
+                    Surface(
+                        modifier = Modifier.size(36.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
+                supportingContent = { Text(strings.useDefaultColorsSubtitle) },
+                trailingContent = { Switch(checked = systemColors, onCheckedChange = null) },
+                content = { Text(strings.useDefaultColors, fontWeight = FontWeight.Medium) },
+            )
+            AnimatedVisibility(
+                visible = !systemColors,
+                enter = expandVertically(tween(MotionScale.durationMs(320), easing = FastOutSlowInEasing)) +
+                    fadeIn(tween(MotionScale.durationMs(240))),
+                exit = shrinkVertically(tween(MotionScale.durationMs(260), easing = FastOutSlowInEasing)) +
+                    fadeOut(tween(MotionScale.durationMs(180))),
             ) {
-                items(PaletteCatalog.featured.take(6), key = { it.id }) { option ->
-                    OnboardingPaletteTile(
-                        option = option,
-                        selected = selectedPalette.id == option.id,
-                        onClick = { onPaletteChange(option) },
-                    )
+                Surface(
+                    shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PaletteCatalog.featured.chunked(4).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                rowItems.forEach { option ->
+                                    OnboardingPaletteTile(
+                                        option = option,
+                                        selected = selectedPalette.id == option.id,
+                                        onClick = { onPaletteChange(option) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                repeat(4 - rowItems.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -691,57 +894,84 @@ private fun OnboardingPaletteTile(
     option: PaletteOption,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val spatialDp = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-    val spatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val corner by animateDpAsState(
-        targetValue = if (selected) 14.dp else 24.dp,
-        animationSpec = spatialDp,
-        label = "onboarding-swatch-corner",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 1.04f else 1f,
-        animationSpec = spatialFloat,
-        label = "onboarding-swatch-scale",
-    )
-    val container by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>(),
-        label = "onboarding-swatch-bg",
-    )
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(68.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(corner))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(corner),
-        color = container,
-        border = if (selected) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.50f))
-        } else {
-            null
+    val tones = remember(option.id) { palettePreviewTones(option) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val cornerRadius by animateDpAsState(
+        targetValue = when {
+            pressed -> 12.dp
+            selected -> 22.dp
+            else -> 18.dp
         },
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "onboardingSwatchCorner",
+    )
+    val tileBg by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "onboardingSwatchBg",
+    )
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(tileBg)
+            .then(
+                if (selected) {
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(cornerRadius))
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(44.dp)) {
-                val tones = palettePreviewTones(option)
-                val sweep = 360f / tones.size
-                tones.forEachIndexed { index, color ->
-                    drawArc(
-                        color = color,
-                        startAngle = index * sweep - 90f,
-                        sweepAngle = sweep,
-                        useCenter = true,
+        Box(
+            modifier = Modifier.size(44.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val p = tones.getOrElse(0) { option.seed }
+                val s = tones.getOrElse(1) { option.secondarySeed }
+                val t = tones.getOrElse(2) { option.tertiarySeed }
+                drawArc(color = p, startAngle = 180f, sweepAngle = 180f, useCenter = true)
+                drawArc(color = s, startAngle = 90f, sweepAngle = 90f, useCenter = true)
+                drawArc(color = t, startAngle = 0f, sweepAngle = 90f, useCenter = true)
+            }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(13.dp),
                     )
                 }
             }
-            if (selected) {
-                Surface(shape = CircleShape, color = previewOnColor(option.seed)) {
-                    Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.padding(6.dp))
-                }
-            }
         }
+        Text(
+            text = option.title.substringBefore(" "),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }

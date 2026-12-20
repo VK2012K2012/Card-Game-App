@@ -39,11 +39,16 @@ interface GameDao {
     @Transaction
     suspend fun recordFinishedMatch(match: MatchHistoryEntity, humanWon: Boolean, humanWasDurak: Boolean) {
         val current = getGameStatsOnce() ?: GameStatsEntity()
+        val nextStreak = if (humanWon) current.winStreak + 1 else 0
+        val nextBest = maxOf(current.bestStreak, nextStreak)
         saveGameStats(
             current.copy(
                 totalGamesPlayed = current.totalGamesPlayed + 1,
                 totalWins = current.totalWins + if (humanWon) 1 else 0,
-                totalLossesDurak = current.totalLossesDurak + if (humanWasDurak) 1 else 0
+                totalLossesDurak = current.totalLossesDurak + if (humanWasDurak) 1 else 0,
+                winStreak = nextStreak,
+                bestStreak = nextBest,
+                lastPlayedGame = match.gameType,
             )
         )
         insertMatchHistory(match)
