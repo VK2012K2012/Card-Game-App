@@ -355,6 +355,15 @@ class MainActivity : ComponentActivity() {
                         CardGameSessionScreen(
                             gameId = cardGameId,
                             playerCount = activeCardGamePlayerCount,
+                            onRecordMatch = { gameTitle, opponents, won, isDraw, rounds ->
+                                viewModel.recordCardGameMatch(
+                                    gameType = gameTitle,
+                                    opponentCount = opponents,
+                                    humanWon = won,
+                                    isDraw = isDraw,
+                                    roundsPlayed = rounds,
+                                )
+                            },
                             onBack = { activeCardGame = null },
                         )
                     } else if (viewKey == "durak") {
@@ -661,6 +670,12 @@ private fun Material3ExpressiveNavigationRail(
     ) {
         RootDestination.entries.forEach { item ->
             val selected = destination == item
+            val localizedLabel = when (item) {
+                RootDestination.PLAY -> LocalAppStrings.current.navPlay
+                RootDestination.LEADERBOARD -> LocalAppStrings.current.navLeaderboard
+                RootDestination.STATS -> LocalAppStrings.current.navStats
+                RootDestination.SETTINGS -> LocalAppStrings.current.navSettings
+            }
             NavigationRailItem(
                 selected = selected,
                 onClick = {
@@ -670,10 +685,10 @@ private fun Material3ExpressiveNavigationRail(
                 icon = {
                     Icon(
                         imageVector = iconFor(item, selected),
-                        contentDescription = item.label,
+                        contentDescription = localizedLabel,
                     )
                 },
-                label = if (appearance == NavigationAppearance.STANDARD) ({ Text(item.label) }) else null,
+                label = if (appearance == NavigationAppearance.STANDARD) ({ Text(localizedLabel) }) else null,
                 alwaysShowLabel = appearance == NavigationAppearance.STANDARD,
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,

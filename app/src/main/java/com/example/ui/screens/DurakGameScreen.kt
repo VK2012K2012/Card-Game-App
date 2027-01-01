@@ -26,6 +26,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.PaddingValues
@@ -82,7 +83,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.durak.game.DurakGameState
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.SentimentDissatisfied
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Info
+import com.example.durak.ai.AiCoachModelManager
+import com.example.durak.ai.CoachModelWeights
+import com.example.durak.ai.CoachRankTier
+import com.example.durak.ai.MoveCoach
+import com.example.durak.ai.MoveQuality
 import com.example.durak.game.GamePhase
+import com.example.ui.components.SoundManager
+import com.example.ui.theme.ThemePreferences
 import com.example.durak.model.Card as GameCard
 import com.example.durak.model.GameMode
 import com.example.durak.model.Rank
@@ -150,24 +169,33 @@ fun DurakGameScreen(
                 onSelectCard = onSelectCard
             )
         }
-        if (gameState.isGameOver) MatchResultDialog(gameState, onExitGame)
+        val ctxForSound = LocalContext.current
+        LaunchedEffect(gameState.isGameOver) {
+            if (gameState.isGameOver) {
+                SoundManager.syncFromPrefs(ctxForSound)
+                val humanLost = gameState.durakPlayerName == "You" || gameState.durakPlayerName == (gameState.players.firstOrNull { it.isHuman }?.name ?: "You")
+                if (humanLost) SoundManager.playLose() else SoundManager.playWin()
+            }
+        }
+        if (gameState.isGameOver) FullScreenMatchSummary(gameState, onExitGame)
     }
 }
 
 @Composable
 private fun MatchHeader(gameState: DurakGameState, onExitGame: () -> Unit) {
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 500
     val primaryText = tablePrimaryTextColor()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = if (isCompactHeight) 2.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         ExpressiveBackButton(
             onClick = onExitGame,
-            contentDescription = "Leave match",
-            size = 48.dp,
+            contentDescription = LocalAppStrings.current.sessionLeaveMatch,
+            size = if (isCompactHeight) 40.dp else 48.dp,
             tint = primaryText,
         )
 
@@ -186,7 +214,7 @@ private fun MatchHeader(gameState: DurakGameState, onExitGame: () -> Unit) {
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         ) {
             Text(
-                text = if (gameState.gameMode == GameMode.NO_TRUMP) "${headerStrings.noTrump} · ${gameState.deck.size}" else "${gameState.trumpSuit.symbol} · ${gameState.deck.size}",
+                text = if (gameState.gameMode == GameMode.NO_TRUMP) "${headerStrings.noTrump} · ${headerStrings.deckLabel} ${gameState.deck.size}" else "${headerStrings.trumpLabel} ${gameState.trumpSuit.symbol} · ${headerStrings.deckLabel} ${gameState.deck.size}",
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
@@ -320,48 +348,48 @@ private fun EmptyTableState() {
 
 @Composable
 private fun AdaptiveTablePairs(pairs: List<TablePair>) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
         val pairGap = 8.dp
         val cardGap = 4.dp
-        val maxCardWidth = 54.dp
-        val minCardWidth = 32.dp
-        val availableForCards = maxWidth - pairGap * (pairs.size - 1) - cardGap * pairs.size
-        val fitCardWidth = (availableForCards / (pairs.size * 2)).coerceIn(minCardWidth, maxCardWidth)
-        val canFitAll = availableForCards / (pairs.size * 2) >= minCardWidth
-
-        if (canFitAll) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(pairGap, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                pairs.forEach { pair ->
-                    AnimatedTablePair(
-                        pair = pair,
-                        cardWidth = fitCardWidth,
-                        cardHeight = fitCardWidth * (90f / 61f)
-                    )
-                }
-            }
+        val rowGap = 6.dp
+        val rows = if (pairs.size <= 3) {
+            listOf(pairs)
         } else {
-            val listState = rememberLazyListState()
-            LaunchedEffect(pairs.size, pairs.lastOrNull()?.attackCard?.id, pairs.lastOrNull()?.defenseCard?.id) {
-                if (pairs.isNotEmpty()) listState.animateScrollToItem(pairs.lastIndex)
-            }
-            LazyRow(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(pairGap)
-            ) {
-                itemsIndexed(pairs, key = { _, pair -> pair.attackCard.id }) { _, pair ->
-                    AnimatedTablePair(
-                        pair = pair,
-                        cardWidth = minCardWidth,
-                        cardHeight = minCardWidth * (90f / 61f),
-                        modifier = Modifier.animateItem(),
-                    )
+            val split = (pairs.size + 1) / 2
+            listOf(pairs.take(split), pairs.drop(split))
+        }
+        val maxCols = rows.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
+        val numRows = rows.size.coerceAtLeast(1)
+        val availWidthForCards = (maxWidth - pairGap * (maxCols - 1) - cardGap * maxCols - 8.dp).coerceAtLeast(60.dp)
+        val widthCap = availWidthForCards / (maxCols * 2f)
+        val availHeightPerRow = ((maxHeight - rowGap * (numRows - 1) - 16.dp) / numRows).coerceAtLeast(48.dp)
+        val heightCap = (availHeightPerRow - 8.dp) * (61f / 90f)
+        val cardWidth = minOf(widthCap, heightCap).coerceIn(30.dp, 58.dp)
+        val cardHeight = cardWidth * (90f / 61f)
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(rowGap, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            rows.forEach { rowPairs ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(pairGap, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rowPairs.forEach { pair ->
+                        AnimatedTablePair(
+                            pair = pair,
+                            cardWidth = cardWidth,
+                            cardHeight = cardHeight
+                        )
+                    }
                 }
             }
         }
@@ -574,11 +602,11 @@ private fun ExplicitMatchActions(
                         title = if (selectedCard == null) LocalAppStrings.current.chooseDefend else LocalAppStrings.current.defendSelected,
                         enabled = cardCanDefend,
                         icon = { Icon(Icons.Default.Check, contentDescription = null) },
-                        onClick = { if (cardCanDefend) { HapticsUtil.click(hapticContext); onPlayDefend(selectedCard!!, firstUnmatched) } }
+                        onClick = { if (cardCanDefend) { HapticsUtil.click(hapticContext); SoundManager.playCardPlay(); selectedCard?.let { onPlayDefend(it, firstUnmatched) } } }
                     )
                     if (gameState.gameMode == GameMode.PEREVODNOY && gameState.tablePairs.isNotEmpty()) {
                         AnimatedOutlinedAction(
-                            onClick = { if (cardCanTransfer) { HapticsUtil.click(hapticContext); selectedCard?.let(onTransferCard) } },
+                            onClick = { if (cardCanTransfer) { HapticsUtil.click(hapticContext); SoundManager.playCardPlay(); selectedCard?.let(onTransferCard) } },
                             enabled = cardCanTransfer,
                         ) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = null)
@@ -602,7 +630,7 @@ private fun ExplicitMatchActions(
                         },
                         enabled = cardCanAttack,
                         icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                        onClick = { if (cardCanAttack) { HapticsUtil.click(hapticContext); onPlayAttack(selectedCard!!) } }
+                        onClick = { if (cardCanAttack) { HapticsUtil.click(hapticContext); SoundManager.playCardPlay(); selectedCard?.let { onPlayAttack(it) } } }
                     )
                     if (isThrowIn && !allAttackersPassed) {
                         AnimatedOutlinedAction(onClick = onPassThrowIn) {
@@ -755,19 +783,20 @@ private fun HandTray(
     val primaryText = tablePrimaryTextColor()
     val secondaryText = tableSecondaryTextColor()
     val accentText = tableAccentTextColor()
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 500
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = if (isCompactHeight) 20.dp else 28.dp, topEnd = if (isCompactHeight) 20.dp else 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 3.dp
     ) {
         val handStrings = LocalAppStrings.current
         Column(
             modifier = Modifier
-                .padding(top = 12.dp)
+                .padding(top = if (isCompactHeight) 6.dp else 12.dp)
                 .navigationBarsPadding()
                 .animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 2.dp else 6.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -789,20 +818,22 @@ private fun HandTray(
                     fontWeight = FontWeight.ExtraBold
                 )
             }
-            AnimatedContent(
-                targetState = selectedCard?.id,
-                modifier = Modifier.padding(horizontal = 16.dp),
-                label = "selectedCardHint"
-            ) { selectedId ->
-                Text(
-                    text = if (selectedId == null) {
-                        handStrings.tapCardHint
-                    } else {
-                        "${selectedCard?.rank?.label} ${selectedCard?.suit?.symbol} ${handStrings.selectedSuffix}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryText
-                )
+            if (!isCompactHeight) {
+                AnimatedContent(
+                    targetState = selectedCard?.id,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    label = "selectedCardHint"
+                ) { selectedId ->
+                    Text(
+                        text = if (selectedId == null) {
+                            handStrings.tapCardHint
+                        } else {
+                            "${selectedCard?.rank?.label} ${selectedCard?.suit?.symbol} ${handStrings.selectedSuffix}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryText
+                    )
+                }
             }
             AdaptiveHandRow(
                 gameState = gameState,
@@ -862,7 +893,7 @@ private fun AdaptiveHandRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${displayHand.size} cards · swipe to browse",
+                    text = String.format(LocalAppStrings.current.swipeToBrowseFmt, displayHand.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -883,30 +914,35 @@ private fun AdaptiveHandRow(
             }
         }
 
+        val isCompactHeight = LocalConfiguration.current.screenHeightDp < 500
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp)
+                .padding(
+                    top = if (isCompactHeight) 6.dp else 14.dp,
+                    bottom = if (isCompactHeight) 6.dp else 10.dp
+                )
         ) {
             val cardCount = displayHand.size.coerceAtLeast(1)
-            val gap = 6.dp
-            val minReadableWidth = 52.dp
-            val totalNeededWidth = (minReadableWidth * cardCount) + (gap * (cardCount - 1)) + 8.dp
+            val gap = if (isCompactHeight) 8.dp else 6.dp
+            val minReadableWidth = if (isCompactHeight) 48.dp else 50.dp
+            val maxReadableWidth = if (isCompactHeight) 54.dp else 64.dp
+            val totalNeededWidth = (minReadableWidth * cardCount) + (gap * (cardCount - 1)) + 16.dp
             val needsScroll = totalNeededWidth > maxWidth
             val adaptiveWidth = if (needsScroll) {
-                58.dp
+                minReadableWidth
             } else {
-                val availableWidth = maxWidth - (gap * (cardCount - 1))
-                (availableWidth / cardCount).coerceIn(minReadableWidth, 64.dp)
+                val availableWidth = maxWidth - (gap * (cardCount - 1)) - 16.dp
+                (availableWidth / cardCount).coerceIn(minReadableWidth, maxReadableWidth)
             }
-            val adaptiveHeight = adaptiveWidth * (90f / 61f)
+            val adaptiveHeight = adaptiveWidth * 1.42f
             val dealSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
             if (needsScroll) {
                 LazyRow(
                     state = handListState,
-                    modifier = Modifier.fillMaxWidth().clipToBounds(),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(gap),
                     verticalAlignment = Alignment.Bottom
                 ) {
@@ -946,6 +982,7 @@ private fun AdaptiveHandRow(
                             isSelected = selectedCard?.id == card.id,
                             onClick = {
                                 HapticsUtil.click(hapticContext)
+                                SoundManager.playTap()
                                 onSelectCard(card)
                             }
                         )
@@ -989,6 +1026,7 @@ private fun AdaptiveHandRow(
                             isSelected = selectedCard?.id == card.id,
                             onClick = {
                                 HapticsUtil.click(hapticContext)
+                                SoundManager.playTap()
                                 onSelectCard(card)
                             }
                         )
@@ -1000,20 +1038,434 @@ private fun AdaptiveHandRow(
 }
 
 @Composable
-private fun MatchResultDialog(gameState: DurakGameState, onExitGame: () -> Unit) {
-    val result = when {
-        gameState.isDraw -> "Everyone finished their cards."
-        gameState.durakPlayerName == "You" -> "You are the Durak this round."
-        else -> "${gameState.durakPlayerName ?: "The last player"} is the Durak."
+private fun FullScreenMatchSummary(gameState: DurakGameState, onExitGame: () -> Unit) {
+    val strings = LocalAppStrings.current
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("appearance_prefs", Context.MODE_PRIVATE)
     }
-    AlertDialog(
-        onDismissRequest = {},
-        title = { Text(LocalAppStrings.current.matchComplete, fontWeight = FontWeight.ExtraBold) },
-        text = { Text(result) },
-        confirmButton = {
-            Button(onClick = onExitGame) {
-                Text(LocalAppStrings.current.backToPlay)
+    val coachEnabled = remember { ThemePreferences.readAiCoachEnabled(prefs) }
+    val aiPackInstalled = remember { AiCoachModelManager.isInstalled(context) }
+    val langCode = remember { ThemePreferences.readLanguage(prefs).ifBlank { java.util.Locale.getDefault().language } }
+    val humanName = remember(gameState.players) {
+        gameState.players.firstOrNull { it.isHuman }?.name ?: "You"
+    }
+    val weights = remember { AiCoachModelManager.loadWeights(context) ?: CoachModelWeights() }
+    val review = remember(gameState.gameLog, gameState.trumpSuit, humanName) {
+        MoveCoach.analyzeMatch(
+            gameLog = gameState.gameLog,
+            trumpSuit = gameState.trumpSuit,
+            humanName = humanName,
+            weights = weights,
+            wonMatch = !gameState.isDraw && gameState.durakPlayerName != humanName && gameState.durakPlayerName != "You",
+        )
+    }
+    val rankLabel = when (review.rankTier) {
+        CoachRankTier.GRANDMASTER -> strings.coachRankGrandmaster
+        CoachRankTier.MASTER -> strings.coachRankMaster
+        CoachRankTier.STRATEGIST -> strings.coachRankStrategist
+        CoachRankTier.TACTICIAN -> strings.coachRankTactician
+        CoachRankTier.NOVICE -> strings.coachRankNovice
+    }
+    var step by remember { mutableStateOf(0) } // 0 = Hero summary, 1 = Move-by-move review
+
+    val isDraw = gameState.isDraw
+    val humanLost = gameState.durakPlayerName == "You"
+    val heroTitle = when {
+        isDraw -> strings.durakDrawTitle
+        humanLost -> strings.durakDefeat
+        else -> strings.durakVictory
+    }
+    val heroDesc = when {
+        isDraw -> strings.durakDrawResult
+        humanLost -> strings.durakYouLost
+        else -> String.format(strings.durakOtherLostFmt, gameState.durakPlayerName ?: strings.sessionBotPrefix)
+    }
+    val heroIcon = when {
+        isDraw -> Icons.Default.Handshake
+        humanLost -> Icons.Default.SentimentDissatisfied
+        else -> Icons.Default.EmojiEvents
+    }
+    val heroTint = when {
+        isDraw -> MaterialTheme.colorScheme.secondary
+        humanLost -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Top step indicator pills
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (step == 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.weight(1f),
+                    onClick = { step = 0 },
+                ) {
+                    Text(
+                        text = "1. ${strings.reviewStepSummary}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (step == 0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
+                    )
+                }
+                if (coachEnabled) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (step == 1) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1f),
+                        onClick = { step = 1 },
+                    ) {
+                        Text(
+                            text = "2. ${strings.reviewStepMoves}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (step == 1) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
+                        )
+                    }
+                }
+            }
+
+            if (step == 0) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(88.dp)
+                            .background(heroTint.copy(alpha = 0.16f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = heroIcon,
+                            contentDescription = null,
+                            tint = heroTint,
+                            modifier = Modifier.size(48.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = heroTitle,
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = heroDesc,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(24.dp))
+
+                    if (coachEnabled) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Psychology,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = "${strings.coachRatingLabel}: ${review.ratingScore}/100 · $rankLabel",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                    }
+
+                    // Stats grid
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        SummaryStatTile(
+                            label = strings.statsRoundsLabel.replaceFirstChar { it.uppercase() },
+                            value = "${gameState.roundCount}",
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (coachEnabled) {
+                            SummaryStatTile(
+                                label = strings.reviewAccuracyLabel,
+                                value = "${review.accuracyPercent}%",
+                                modifier = Modifier.weight(1f),
+                            )
+                            SummaryStatTile(
+                                label = strings.reviewGoodMoves,
+                                value = "${review.goodCount}",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    if (coachEnabled) {
+                        Spacer(Modifier.height(14.dp))
+                        val tipText = AiCoachModelManager.loadTip(context, langCode, review.mainFixKey)
+                            ?: when (review.mainFixKey) {
+                                "trump_early", "trump_high_early" -> strings.coachTrumpEarly
+                                "take_big", "take_small", "take_table" -> strings.coachTakeTable
+                                "trump_save" -> strings.coachTrumpSave
+                                else -> strings.coachSolidAttack
+                            }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = strings.coachTopTipTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                                Text(
+                                    text = tipText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
+                        }
+                    }
+                    if (coachEnabled && !aiPackInstalled) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = strings.aiPackDownloadHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    if (!coachEnabled) {
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = strings.reviewCoachDisabled,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            } else {
+                // Step 1: Move-by-move timeline with AI Coach ratings
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Psychology,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.reviewCoachTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "${strings.reviewAccuracyLabel}: ${review.accuracyPercent}% · ${strings.reviewGoodMoves}: ${review.goodCount} · ${strings.reviewRiskyMoves}: ${review.riskyCount}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (review.entries.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = strings.reviewNoMoves,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(review.entries) { entry ->
+                            val (badgeColor, badgeText, badgeIcon) = when (entry.quality) {
+                                MoveQuality.GOOD -> Triple(MaterialTheme.colorScheme.primary, strings.coachTagGood, Icons.Default.ThumbUp)
+                                MoveQuality.OKAY -> Triple(MaterialTheme.colorScheme.secondary, strings.coachTagOkay, Icons.Default.Info)
+                                MoveQuality.RISKY -> Triple(MaterialTheme.colorScheme.error, strings.coachTagRisky, Icons.Default.Warning)
+                            }
+                            val reasonText = AiCoachModelManager.loadTip(context, langCode, entry.reasonKey)
+                                ?: when (entry.reasonKey) {
+                                    "transfer" -> strings.coachTransfer
+                                    "trump_early", "trump_high_early" -> strings.coachTrumpEarly
+                                    "low_attack", "solid_attack", "pass_smart" -> strings.coachSolidAttack
+                                    "clean_defense" -> strings.coachCleanDefense
+                                    "trump_save", "trump_endgame" -> strings.coachTrumpSave
+                                    "take_table", "take_small", "take_big" -> strings.coachTakeTable
+                                    else -> strings.coachSolidAttack
+                                }
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .background(badgeColor.copy(alpha = 0.14f), CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = badgeIcon,
+                                            contentDescription = null,
+                                            tint = badgeColor,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(
+                                                text = "#${entry.stepNumber} · $badgeText",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = badgeColor,
+                                            )
+                                        }
+                                        Text(
+                                            text = entry.description,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = reasonText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom navigation buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onExitGame,
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Text(strings.backToPlay, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                if (coachEnabled && step == 0) {
+                    Button(
+                        onClick = { step = 1 },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Text(strings.reviewNextAction, fontWeight = FontWeight.Bold)
+                    }
+                } else if (coachEnabled && step == 1) {
+                    Button(
+                        onClick = onExitGame,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Text(strings.matchComplete, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun SummaryStatTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
+    }
 }

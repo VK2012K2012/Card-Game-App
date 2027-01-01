@@ -59,7 +59,7 @@ class CrazyEightsEngine {
         val updatedPlayers = state.players.toMutableList()
         updatedPlayers[state.currentPlayerIndex] = player.copy(hand = updatedHand)
         val winner = state.currentPlayerIndex.takeIf { updatedHand.isEmpty() }
-        val nextSuit = if (card.rank == Rank.EIGHT) declaredSuit!! else card.suit
+        val nextSuit = if (card.rank == Rank.EIGHT) declaredSuit ?: return state else card.suit
         val nextIndex = nextActiveIndex(state.players.size, state.currentPlayerIndex)
         return state.copy(
             players = updatedPlayers,

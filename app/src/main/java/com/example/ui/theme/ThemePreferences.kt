@@ -27,6 +27,8 @@ object ThemePreferences {
     const val HAPTIC_LEVEL_KEY = "haptic_level_v1"
     const val APP_LANGUAGE_KEY = "app_language_v1"
     const val SOUND_ENABLED_KEY = "sound_enabled_v1"
+    const val AI_COACH_ENABLED_KEY = "ai_coach_enabled_v1"
+    const val TRAINING_MODE_KEY = "training_mode_v1"
     const val ANIMATION_SPEED_KEY = "animation_speed_v1"
     const val CARD_BACK_STYLE_KEY = "card_back_style_v1"
     const val FOUR_COLOR_SUITS_KEY = "four_color_suits_v1"
@@ -84,6 +86,20 @@ object ThemePreferences {
 
     fun writeSoundEnabled(prefs: SharedPreferences, enabled: Boolean) {
         prefs.edit().putBoolean(SOUND_ENABLED_KEY, enabled).apply()
+    }
+
+    fun readAiCoachEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(AI_COACH_ENABLED_KEY, true)
+
+    fun writeAiCoachEnabled(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(AI_COACH_ENABLED_KEY, enabled).apply()
+    }
+
+    fun readTrainingMode(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(TRAINING_MODE_KEY, false)
+
+    fun writeTrainingMode(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(TRAINING_MODE_KEY, enabled).apply()
     }
 
     // 0 = Fast, 1 = Normal, 2 = Slow

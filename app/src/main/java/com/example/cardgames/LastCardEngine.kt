@@ -90,7 +90,7 @@ class LastCardEngine {
         val newPenalty = if (card.rank == Rank.TWO) state.pendingDrawPenalty + 2 else 0
         val steps = if (card.rank == Rank.ACE) 2 else 1
         val nextIdx = advance(idx, newDirection, state.players.size, steps)
-        val nextSuit = if (card.rank == Rank.EIGHT) declaredSuit!! else card.suit
+        val nextSuit = if (card.rank == Rank.EIGHT) declaredSuit ?: return state else card.suit
         val effectText = when (card.rank) {
             Rank.TWO -> " (+$newPenalty draw!)"
             Rank.SEVEN -> " (reversed!)"

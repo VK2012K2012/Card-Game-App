@@ -1,0 +1,11 @@
+{
+  "modelId": "cgh-durak-evaluator",
+  "latestVersion": "1.1.0",
+  "modelUrl": "https://raw.githubusercontent.com/VK2012K2012/Card-Game-App/main/ai/durak-coach-model-v1.json",
+  "minRamMb": 1024,
+  "minFreeStorageMb": 20,
+  "changelog": {
+    "uk": "v1.1.0: додано криву цінності карт, покращено оцінку переведень і розширено пояснення на 7 мов.",
+    "en": "v1.1.0: added rank value curve, improved transfer scoring, and expanded explanations to 7 languages."
+  }
+}

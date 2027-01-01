@@ -8,10 +8,11 @@ import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
- * Lightweight, zero-asset PCM sound synthesizer for crisp card table audio.
- * Runs off the main thread so taps and deals never drop frames or trigger ANRs.
+ * Upgraded zero-asset sound synthesizer with soft filtered paper-flick noise for cards
+ * and warm harmonic chimes for taps, wins, and losses. Always runs off the main thread.
  */
 object SoundManager {
     @Volatile
@@ -24,88 +25,116 @@ object SoundManager {
 
     fun syncFromPrefs(context: Context) {
         runCatching {
-            val prefs = context.getSharedPreferences("appearance_prefs", Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences("navigation_preferences", Context.MODE_PRIVATE)
             enabled = com.example.ui.theme.ThemePreferences.readSoundEnabled(prefs)
         }
     }
 
     fun playTap() {
         if (!enabled) return
-        playTone(startHz = 520.0, endHz = 380.0, durationMs = 45, volume = 0.22f)
+        playBuffer(synthWoodClick(durationMs = 28, freqHz = 420.0, volume = 0.24f))
     }
 
     fun playCardDeal() {
         if (!enabled) return
-        playSequence(
-            listOf(
-                ToneSpec(startHz = 280.0, endHz = 620.0, durationMs = 38, volume = 0.18f),
-                ToneSpec(startHz = 140.0, endHz = 90.0, durationMs = 30, volume = 0.10f),
-            )
-        )
+        playBuffer(synthCardFlick(durationMs = 58, brightness = 0.35f, volume = 0.26f))
     }
 
     fun playCardPlay() {
         if (!enabled) return
-        playTone(startHz = 340.0, endHz = 580.0, durationMs = 62, volume = 0.26f)
+        playBuffer(synthCardFlick(durationMs = 74, brightness = 0.22f, volume = 0.30f))
+    }
+
+    fun playCardSnap() {
+        if (!enabled) return
+        playBuffer(synthCardFlick(durationMs = 46, brightness = 0.42f, volume = 0.32f))
     }
 
     fun playWin() {
         if (!enabled) return
-        playSequence(
-            listOf(
-                ToneSpec(523.25, 523.25, 90, 0.26f),
-                ToneSpec(659.25, 659.25, 90, 0.28f),
-                ToneSpec(783.99, 783.99, 110, 0.30f),
-                ToneSpec(1046.50, 1046.50, 220, 0.28f),
-            )
-        )
+        val notes = listOf(523.25, 659.25, 783.99, 1046.50)
+        val totalMs = 540
+        val samples = (SAMPLE_RATE * totalMs) / 1000
+        val pcm = ShortArray(samples)
+        notes.forEachIndexed { idx, freq ->
+            val startSample = (SAMPLE_RATE * (idx * 95)) / 1000
+            val noteLen = (SAMPLE_RATE * 260) / 1000
+            var phase = 0.0
+            for (i in 0 until noteLen) {
+                val pos = startSample + i
+                if (pos >= samples) break
+                val t = i.toDouble() / noteLen
+                phase += 2.0 * PI * freq / SAMPLE_RATE
+                val env = (i / (SAMPLE_RATE * 0.008)).coerceIn(0.0, 1.0) * exp(-3.4 * t) * 0.16
+                val wave = sin(phase) + 0.28 * sin(phase * 2.0)
+                val next = pcm[pos] + (wave * env * Short.MAX_VALUE).toInt()
+                pcm[pos] = next.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            }
+        }
+        playBuffer(pcm)
     }
 
     fun playLose() {
         if (!enabled) return
-        playSequence(
-            listOf(
-                ToneSpec(392.00, 360.00, 130, 0.24f),
-                ToneSpec(311.13, 277.18, 220, 0.22f),
-            )
-        )
+        val notes = listOf(349.23, 293.66, 261.63)
+        val totalMs = 460
+        val samples = (SAMPLE_RATE * totalMs) / 1000
+        val pcm = ShortArray(samples)
+        notes.forEachIndexed { idx, freq ->
+            val startSample = (SAMPLE_RATE * (idx * 120)) / 1000
+            val noteLen = (SAMPLE_RATE * 240) / 1000
+            var phase = 0.0
+            for (i in 0 until noteLen) {
+                val pos = startSample + i
+                if (pos >= samples) break
+                val t = i.toDouble() / noteLen
+                phase += 2.0 * PI * freq / SAMPLE_RATE
+                val env = (i / (SAMPLE_RATE * 0.01)).coerceIn(0.0, 1.0) * exp(-3.2 * t) * 0.18
+                val next = pcm[pos] + (sin(phase) * env * Short.MAX_VALUE).toInt()
+                pcm[pos] = next.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            }
+        }
+        playBuffer(pcm)
     }
 
-    private data class ToneSpec(
-        val startHz: Double,
-        val endHz: Double,
-        val durationMs: Int,
-        val volume: Float,
-    )
-
-    private fun playTone(startHz: Double, endHz: Double, durationMs: Int, volume: Float) {
-        playSequence(listOf(ToneSpec(startHz, endHz, durationMs, volume)))
+    private fun synthWoodClick(durationMs: Int, freqHz: Double, volume: Float): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val pcm = ShortArray(count)
+        var phase = 0.0
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            phase += 2.0 * PI * (freqHz * (1.0 - 0.35 * t)) / SAMPLE_RATE
+            val env = exp(-8.0 * t) * volume
+            pcm[i] = (sin(phase) * env * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return pcm
     }
 
-    private fun playSequence(tones: List<ToneSpec>) {
+    private fun synthCardFlick(durationMs: Int, brightness: Float, volume: Float): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val pcm = ShortArray(count)
+        var lp = 0.0
+        var thumpPhase = 0.0
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val noise = Random.nextDouble(-1.0, 1.0)
+            // Soft low-pass filtered paper swoosh
+            lp += brightness * (noise - lp)
+            val envNoise = (i / (SAMPLE_RATE * 0.006)).coerceIn(0.0, 1.0) * exp(-4.8 * t)
+            thumpPhase += 2.0 * PI * (150.0 - 70.0 * t) / SAMPLE_RATE
+            val thump = sin(thumpPhase) * exp(-9.0 * t) * 0.45
+            val sample = (lp * envNoise + thump) * volume
+            pcm[i] = (sample * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return pcm
+    }
+
+    private fun playBuffer(pcm: ShortArray) {
+        if (pcm.isEmpty()) return
         executor.execute {
             runCatching {
-                val totalSamples = tones.sumOf { (SAMPLE_RATE * it.durationMs) / 1000 }
-                if (totalSamples <= 0) return@runCatching
-                val pcm = ShortArray(totalSamples)
-                var offset = 0
-                var phase = 0.0
-                for (tone in tones) {
-                    val count = (SAMPLE_RATE * tone.durationMs) / 1000
-                    for (i in 0 until count) {
-                        val t = i.toDouble() / count.coerceAtLeast(1)
-                        val freq = tone.startHz + (tone.endHz - tone.startHz) * t
-                        phase += 2.0 * PI * freq / SAMPLE_RATE
-                        // Smooth attack + exponential decay so there are zero clicks
-                        val attack = (i / (SAMPLE_RATE * 0.004)).coerceIn(0.0, 1.0)
-                        val decay = exp(-3.5 * t)
-                        val env = attack * decay * tone.volume
-                        val sample = (sin(phase) * env * Short.MAX_VALUE).toInt()
-                            .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-                        pcm[offset + i] = sample.toShort()
-                    }
-                    offset += count
-                }
                 val attrs = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -115,17 +144,15 @@ object SoundManager {
                     .setSampleRate(SAMPLE_RATE)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build()
-                val bufferBytes = pcm.size * 2
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(attrs)
                     .setAudioFormat(format)
-                    .setBufferSizeInBytes(bufferBytes)
+                    .setBufferSizeInBytes(pcm.size * 2)
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track.write(pcm, 0, pcm.size)
                 track.play()
-                val sleepMs = tones.sumOf { it.durationMs }.toLong() + 40L
-                Thread.sleep(sleepMs)
+                Thread.sleep((pcm.size * 1000L / SAMPLE_RATE) + 35L)
                 track.stop()
                 track.release()
             }

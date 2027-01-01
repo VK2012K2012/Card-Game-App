@@ -10,6 +10,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +41,7 @@ fun TableFilledAction(
     ) {
         icon?.invoke()
         if (icon != null) Spacer(Modifier.width(8.dp))
-        Text(title, fontWeight = FontWeight.ExtraBold)
+        Text(title, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
 }
 
@@ -58,11 +60,11 @@ fun TableOutlinedAction(
         modifier = modifier.height(48.dp),
         shapes = ButtonDefaults.shapes(),
     ) {
-        Text(title, fontWeight = FontWeight.Bold)
+        Text(title, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
-/** Compact chip-style selector used for rank/target pickers with native M3E shape morph. */
+/** Compact selector using official M3 1.5.0 shape-morphing ToggleButton. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TableChoiceChip(
@@ -70,21 +72,17 @@ fun TableChoiceChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
-        colors = if (selected) {
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
-        } else {
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            )
-        },
+    ToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight),
+        colors = ToggleButtonDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
     ) {
-        Text(title, fontWeight = FontWeight.Bold)
+        Text(title, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }

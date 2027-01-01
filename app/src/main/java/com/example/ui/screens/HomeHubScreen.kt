@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Style
@@ -58,6 +59,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,6 +117,8 @@ fun HomeHubScreen(
 ) {
     var modeMenuExpanded by remember { mutableStateOf(false) }
     var selectedGame by remember { mutableStateOf(CardGameId.DURAK) }
+    var showLearnSheet by remember { mutableStateOf(false) }
+    var activeGuide by remember { mutableStateOf<GameGuideContent?>(null) }
     var gameMode by remember { mutableStateOf(GameMode.PODKIDNOY) }
     var playerCount by remember { mutableIntStateOf(2) }
     var deckSize by remember { mutableIntStateOf(36) }
@@ -166,7 +171,8 @@ fun HomeHubScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .navigationBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 84.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Spacer(Modifier.height(8.dp))
@@ -344,7 +350,7 @@ fun HomeHubScreen(
                                 ) {
                                     Icon(Icons.Default.PlayArrow, contentDescription = null)
                                     Spacer(Modifier.size(8.dp))
-                                    Text("Play", fontWeight = FontWeight.ExtraBold)
+                                    Text(LocalAppStrings.current.navPlay, fontWeight = FontWeight.ExtraBold)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -482,6 +488,60 @@ fun HomeHubScreen(
                 }
             }
         }
+
+        // Bottom native "Learn how to play" button opening the game guide bottom sheet
+        val isUkHome = strings.navPlay == "Грати"
+        OutlinedButton(
+            onClick = { showLearnSheet = true },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 14.dp)
+                .fillMaxWidth()
+                .height(48.dp),
+            shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = if (isUkHome) "Як грати · Посібник" else "Learn how to play",
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+
+    if (showLearnSheet) {
+        LearnGamesBottomSheet(
+            onDismiss = { showLearnSheet = false },
+            onSelectGame = { guide ->
+                showLearnSheet = false
+                activeGuide = guide
+            },
+        )
+    }
+
+    activeGuide?.let { guide ->
+        GameGuideDetailScreen(
+            guide = guide,
+            onBack = { activeGuide = null },
+            onPlayNow = { gameId ->
+                activeGuide = null
+                selectedGame = gameId
+                if (gameId == CardGameId.DURAK) {
+                    onStartDurak(
+                        LocalMatchSetup(
+                            playerCount = playerCount,
+                            deckSize = deckSize,
+                            gameMode = gameMode,
+                            botDifficulty = botDifficulty,
+                            opponentEngine = OpponentEngine.CLASSIC,
+                        ).normalized(),
+                    )
+                } else {
+                    onStartCardGame(gameId, gameId.minPlayers.coerceAtLeast(1))
+                }
+            },
+        )
     }
 
 }
@@ -497,8 +557,9 @@ private fun InlineSettingsMenu(
     onOpen: (SettingsSection) -> Unit,
     onGameChange: (CardGameId) -> Unit,
 ) {
+    val menuStrings = LocalAppStrings.current
     val categories = buildList {
-        add(SettingsCategory(SettingsSection.GAME, "Game", selectedGame.title))
+        add(SettingsCategory(SettingsSection.GAME, menuStrings.gameLabel, selectedGame.title))
         val selectedType = if (selectedGame == CardGameId.DURAK) {
             when (gameMode) {
                 GameMode.CLASSIC -> GameType.CLASSIC
@@ -507,11 +568,11 @@ private fun InlineSettingsMenu(
                 GameMode.PODKIDNOY -> GameType.STANDARD
             }
         } else GameType.STANDARD
-        add(SettingsCategory(SettingsSection.TYPE, "Type", selectedType.title))
-        add(SettingsCategory(SettingsSection.PLAYERS, "Players", "$playerCount players"))
+        add(SettingsCategory(SettingsSection.TYPE, menuStrings.typeLabel, selectedType.title))
+        add(SettingsCategory(SettingsSection.PLAYERS, menuStrings.playersLabel, String.format(menuStrings.playersCountFmt, playerCount)))
         if (selectedGame == CardGameId.DURAK) {
-            add(SettingsCategory(SettingsSection.DECK, "Deck", "$deckSize cards"))
-            add(SettingsCategory(SettingsSection.DIFFICULTY, "Bot difficulty", botDifficulty.displayName))
+            add(SettingsCategory(SettingsSection.DECK, menuStrings.deckLabel, String.format(menuStrings.cardsFmt, deckSize)))
+            add(SettingsCategory(SettingsSection.DIFFICULTY, menuStrings.botDifficultyLabel, botDifficulty.displayName))
         }
     }
     val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -607,7 +668,7 @@ private fun SettingsDetailView(
                 .padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ExpressiveBackButton(onClick = onBack, contentDescription = "Back to settings")
+            ExpressiveBackButton(onClick = onBack, contentDescription = LocalAppStrings.current.backToPlay)
             Column(
                 modifier = Modifier.padding(start = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -751,8 +812,8 @@ private fun DurakMatchSetupSheet(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Build your table", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-                    Text("Everything stays on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(LocalAppStrings.current.hubBuildTable, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                    Text(LocalAppStrings.current.hubOnDeviceHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
@@ -776,7 +837,7 @@ private fun DurakMatchSetupSheet(
             }
             item {
                 MorphAction(
-                    title = "Start match",
+                    title = LocalAppStrings.current.hubStartMatch,
                     subtitle = "",
                     icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
                     onClick = {

@@ -317,6 +317,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun recordCardGameMatch(
+        gameType: String,
+        opponentCount: Int,
+        humanWon: Boolean,
+        isDraw: Boolean = false,
+        roundsPlayed: Int = 1,
+    ) {
+        viewModelScope.launch {
+            val position = when {
+                isDraw -> "Draw"
+                humanWon -> "Winner"
+                else -> "Finished"
+            }
+            repository.recordFinishedMatch(
+                match = MatchHistoryEntity(
+                    gameType = gameType,
+                    playerPosition = position,
+                    opponentCount = opponentCount.coerceAtLeast(0),
+                    botDifficulty = activeSetup.botDifficulty.name,
+                    isWin = humanWon,
+                    roundsPlayed = roundsPlayed.coerceAtLeast(1),
+                ),
+                humanWon = humanWon,
+                humanWasDurak = false,
+            )
+        }
+    }
+
     private fun publishGameState(state: DurakGameState) {
         _gameState.value = state
         if (state.gamePhase == GamePhase.SETUP || state.isGameOver || state.players.isEmpty()) {

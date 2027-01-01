@@ -152,6 +152,13 @@ class SolitaireEngine {
         val source = state.tableau[sourceColumn]
         if (startIndex !in source.indices || !source[startIndex].isFaceUp) return state
         val moving = source.subList(startIndex, source.size)
+        val validRun = (0 until moving.lastIndex).all { i ->
+            val a = moving[i]
+            val b = moving[i + 1]
+            a.isFaceUp && b.isFaceUp && a.suit.isRed != b.suit.isRed &&
+                solitaireRank(b.rank) == solitaireRank(a.rank) - 1
+        }
+        if (!validRun) return state
         val target = state.tableau[targetColumn]
         if (!canPlaceOnTableau(target, moving.first())) return state
         val updatedTableau = state.tableau.toMutableList()

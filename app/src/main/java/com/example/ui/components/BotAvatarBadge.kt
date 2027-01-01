@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.durak.model.Player
+import com.example.ui.i18n.LocalAppStrings
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -32,6 +33,7 @@ fun BotAvatarBadge(
     isAttacker: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     val borderColor = when {
         isCurrentTurn -> MaterialTheme.colorScheme.tertiary
         isDefender -> MaterialTheme.colorScheme.error
@@ -53,8 +55,8 @@ fun BotAvatarBadge(
                 shape = RoundedCornerShape(16.dp)
             ),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        tonalElevation = 4.dp
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -73,13 +75,13 @@ fun BotAvatarBadge(
                 if (player.isHuman) {
                     Icon(
                         imageVector = Icons.Default.Person,
-                        contentDescription = "Human",
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 } else {
                     Icon(
                         imageVector = Icons.Default.SmartToy,
-                        contentDescription = "Bot",
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -108,7 +110,7 @@ fun BotAvatarBadge(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${player.hand.size} cards",
+                        text = String.format(strings.cardsFmt, player.hand.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -120,7 +122,7 @@ fun BotAvatarBadge(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
                             ) {
-                                Text("Defend", style = MaterialTheme.typography.labelSmall)
+                                Text(strings.roleDefend, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         isAttacker -> {
@@ -129,7 +131,7 @@ fun BotAvatarBadge(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                             ) {
-                                Text("Attack", style = MaterialTheme.typography.labelSmall)
+                                Text(strings.roleAttack, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

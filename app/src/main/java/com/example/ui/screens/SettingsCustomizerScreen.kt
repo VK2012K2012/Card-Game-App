@@ -53,6 +53,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
@@ -71,7 +73,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -127,8 +129,12 @@ import com.example.ui.i18n.LocalAppStrings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Psychology
+import com.example.durak.ai.AiCoachModelManager
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Restore
@@ -142,6 +148,7 @@ import com.example.ui.theme.PaletteCatalog
 import com.example.ui.theme.PaletteOption
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.palettePreviewTones
+import com.example.feedback.GitHubIssueReporter
 import com.example.update.GitHubReleaseInfo
 import com.example.update.GitHubUpdateChecker
 import com.example.update.UpdateCheckResult
@@ -169,7 +176,28 @@ fun SettingsCustomizerScreen(
     var hapticLevel by remember { mutableIntStateOf(com.example.ui.theme.ThemePreferences.readHapticLevel(prefs)) }
     var animationSpeed by remember { mutableIntStateOf(com.example.ui.theme.ThemePreferences.readAnimationSpeed(prefs)) }
     var soundEnabled by remember { mutableStateOf(com.example.ui.theme.ThemePreferences.readSoundEnabled(prefs)) }
+    var aiCoachEnabled by remember { mutableStateOf(com.example.ui.theme.ThemePreferences.readAiCoachEnabled(prefs)) }
+    var aiPackInstalled by remember { mutableStateOf(AiCoachModelManager.getInstalledModel(ctx)) }
+    var aiPackDownloading by remember { mutableStateOf(false) }
+    var aiModelUpdate by remember { mutableStateOf<com.example.durak.ai.CoachModelUpdateInfo?>(null) }
+    val aiReadiness = remember(ctx) { AiCoachModelManager.checkDeviceReadiness(ctx) }
+
     var selectedLang by remember { mutableStateOf(com.example.ui.theme.ThemePreferences.readLanguage(prefs)) }
+
+    LaunchedEffect(aiCoachEnabled) {
+        if (aiCoachEnabled) {
+            AiCoachModelManager.checkForUpdate(ctx, selectedLang.ifBlank { java.util.Locale.getDefault().language })
+                .onSuccess { info ->
+                    aiModelUpdate = info
+                    if (info.isUpdateAvailable && aiPackInstalled == null && aiReadiness.isSupported) {
+                        aiPackDownloading = true
+                        AiCoachModelManager.downloadModel(ctx)
+                            .onSuccess { model -> aiPackInstalled = model }
+                        aiPackDownloading = false
+                    }
+                }
+        }
+    }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
@@ -197,6 +225,7 @@ fun SettingsCustomizerScreen(
                         HapticsUtil.intensityLevel = hapticLevel
                         animationSpeed = com.example.ui.theme.ThemePreferences.readAnimationSpeed(prefs)
                         soundEnabled = com.example.ui.theme.ThemePreferences.readSoundEnabled(prefs)
+                        aiCoachEnabled = com.example.ui.theme.ThemePreferences.readAiCoachEnabled(prefs)
                         selectedLang = com.example.ui.theme.ThemePreferences.readLanguage(prefs)
                         statusMessage = String.format(strings.backupRestoredFmt, count)
                     }
@@ -426,11 +455,11 @@ fun SettingsCustomizerScreen(
                                 if (soundEnabled) SoundManager.playTap()
                             HapticsUtil.click(ctx)
                         },
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                         colors = itemColors,
                         leadingContent = {
                             AdaptiveIconBadge(
-                                icon = Icons.Default.VolumeUp,
+                                icon = androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeUp,
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -438,6 +467,73 @@ fun SettingsCustomizerScreen(
                         supportingContent = { Text(strings.soundEffectsSubtitle) },
                         trailingContent = { Switch(checked = soundEnabled, onCheckedChange = null) },
                         content = { Text(strings.soundEffectsTitle, fontWeight = FontWeight.SemiBold) },
+                    )
+                    SegmentedListItem(
+                        onClick = {
+                            if (aiPackDownloading) return@SegmentedListItem
+                            HapticsUtil.click(ctx)
+                            if (aiCoachEnabled) {
+                                // Turning OFF automatically deletes the downloaded model to free space
+                                aiCoachEnabled = false
+                                com.example.ui.theme.ThemePreferences.writeAiCoachEnabled(prefs, false)
+                                AiCoachModelManager.deleteModel(ctx)
+                                aiPackInstalled = null
+                                aiModelUpdate = null
+                            } else {
+                                // Turning ON checks device storage and downloads the latest model from GitHub
+                                if (!aiReadiness.isSupported) {
+                                    statusMessage = strings.aiPackLowStorage
+                                    return@SegmentedListItem
+                                }
+                                aiPackDownloading = true
+                                scope.launch {
+                                    AiCoachModelManager.downloadModel(ctx)
+                                        .onSuccess { model ->
+                                            aiPackInstalled = model
+                                            aiCoachEnabled = true
+                                            com.example.ui.theme.ThemePreferences.writeAiCoachEnabled(prefs, true)
+                                            aiModelUpdate = null
+                                        }
+                                        .onFailure {
+                                            statusMessage = strings.aiPackError
+                                        }
+                                    aiPackDownloading = false
+                                }
+                            }
+                        },
+                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                        colors = itemColors,
+                        leadingContent = {
+                            AdaptiveIconBadge(
+                                icon = Icons.Default.Psychology,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        },
+                        supportingContent = {
+                            val sub = when {
+                                aiPackDownloading -> strings.aiPackDownloading
+                                aiCoachEnabled && aiModelUpdate?.isUpdateAvailable == true ->
+                                    "${strings.aiPackTitle} · v${aiModelUpdate?.latestVersion.orEmpty()}"
+                                aiCoachEnabled && aiPackInstalled != null ->
+                                    String.format(
+                                        strings.aiPackInstalledFmt,
+                                        aiPackInstalled?.version.orEmpty(),
+                                        ((aiPackInstalled?.sizeBytes ?: 0L) / 1024L).coerceAtLeast(1L),
+                                    )
+                                !aiReadiness.isSupported -> strings.aiPackLowStorage
+                                else -> strings.aiPackNotInstalled
+                            }
+                            Text(sub)
+                        },
+                        trailingContent = {
+                            Switch(
+                                checked = aiCoachEnabled,
+                                onCheckedChange = null,
+                                enabled = !aiPackDownloading,
+                            )
+                        },
+                        content = { Text(strings.reviewCoachTitle, fontWeight = FontWeight.SemiBold) },
                     )
                 }
 
@@ -455,7 +551,7 @@ fun SettingsCustomizerScreen(
                 Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
                 SegmentedListItem(
                     onClick = { showLanguageSheet = true },
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                     colors = itemColors,
                     leadingContent = {
                         AdaptiveIconBadge(
@@ -813,7 +909,7 @@ fun DesignCustomizationScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back to presets",
+                                    contentDescription = LocalAppStrings.current.backToPlay,
                                     modifier = Modifier.size(18.dp),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
@@ -935,7 +1031,7 @@ fun DesignCustomizationScreen(
             ) {
                 SegmentedListItem(
                     onClick = { onGoogleSansFlexChange(!useGoogleSansFlex) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                     colors = itemColors,
                     leadingContent = {
                         AdaptiveIconBadge(
@@ -954,7 +1050,7 @@ fun DesignCustomizationScreen(
 
                 SegmentedListItem(
                     onClick = onToggleCompactNav,
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                     colors = itemColors,
                     leadingContent = {
                         AdaptiveIconBadge(
@@ -1148,7 +1244,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 )
                             }
-                            LinearWavyProgressIndicator(
+                            LinearProgressIndicator(
                                 progress = { fraction },
                                 modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.primary,
@@ -1279,6 +1375,105 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     },
                     content = { Text(aStrings.githubRepoTitle, fontWeight = FontWeight.Medium) },
                 )
+
+                var showReportDialog by remember { mutableStateOf(false) }
+                SegmentedListItem(
+                    onClick = { showReportDialog = true },
+                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
+                    colors = itemColors,
+                    leadingContent = {
+                        AdaptiveIconBadge(
+                            icon = Icons.Default.BugReport,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    },
+                    supportingContent = {
+                        val isUk = aStrings.navPlay == "Грати"
+                        Text(if (isUk) "Надіслати прямо з додатку (без браузера)" else "Submit directly in-app (no browser)")
+                    },
+                    content = {
+                        val isUk = aStrings.navPlay == "Грати"
+                        Text(if (isUk) "Повідомити про баг" else "Report a bug", fontWeight = FontWeight.Medium)
+                    },
+                )
+
+                if (showReportDialog) {
+                    val isUk = aStrings.navPlay == "Грати"
+                    var reportTitle by remember { mutableStateOf("") }
+                    var reportBody by remember { mutableStateOf("") }
+                    var relayInput by remember { mutableStateOf(GitHubIssueReporter.getRelayUrl(context)) }
+                    var sending by remember { mutableStateOf(false) }
+                    var resultMsg by remember { mutableStateOf<String?>(null) }
+
+                    AlertDialog(
+                        onDismissRequest = { if (!sending) showReportDialog = false },
+                        title = { Text(if (isUk) "Надіслати баг-репорт" else "Send bug report") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = reportTitle,
+                                    onValueChange = { reportTitle = it },
+                                    label = { Text(if (isUk) "Короткий заголовок" else "Short title") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = reportBody,
+                                    onValueChange = { reportBody = it },
+                                    label = { Text(if (isUk) "Що сталося?" else "What happened?") },
+                                    minLines = 3,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = relayInput,
+                                    onValueChange = { relayInput = it },
+                                    label = { Text(if (isUk) "URL Relay (Cloudflare Worker)" else "Relay URL (Cloudflare Worker)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                resultMsg?.let { msg ->
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                enabled = !sending && reportTitle.isNotBlank() && reportBody.isNotBlank(),
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = {
+                                    sending = true
+                                    resultMsg = null
+                                    GitHubIssueReporter.saveRelayUrl(context, relayInput)
+                                    scope.launch {
+                                        val res = GitHubIssueReporter.submitIssue(
+                                            context = context,
+                                            title = reportTitle,
+                                            description = reportBody,
+                                        )
+                                        sending = false
+                                        resultMsg = res.message
+                                        if (res.ok) {
+                                            reportTitle = ""
+                                            reportBody = ""
+                                        }
+                                    }
+                                },
+                            ) {
+                                Text(if (sending) "..." else if (isUk) "Надіслати" else "Send")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(enabled = !sending, onClick = { showReportDialog = false }) {
+                                Text(aStrings.cancelAction)
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -1430,7 +1625,7 @@ private fun PixelPaletteSwatchTile(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "Selected",
+                        contentDescription = LocalAppStrings.current.selectedLabel,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(13.dp),
                     )

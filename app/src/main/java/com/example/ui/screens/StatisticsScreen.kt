@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,16 +18,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -34,15 +43,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.cardgames.PlayerLevelInfo
+import com.example.cardgames.QuestCatalog
+import com.example.cardgames.QuestCategory
+import com.example.cardgames.QuestIconType
+import com.example.cardgames.QuestProgress
 import com.example.data.GameStatsEntity
 import com.example.data.MatchHistoryEntity
 import com.example.ui.components.MotionScale
+import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.ExpressiveCorners
 
@@ -58,14 +76,23 @@ fun StatisticsScreen(
     val perGameCounts = remember(matchHistory) {
         matchHistory.groupingBy { it.gameType }.eachCount().entries.sortedByDescending { it.value }
     }
+    val allQuests = remember(stats, matchHistory) { QuestCatalog.buildQuests(stats, matchHistory) }
+    val levelInfo = remember(stats, allQuests) { QuestCatalog.calculateLevel(stats, allQuests) }
+    var selectedFilter by remember { mutableStateOf<QuestCategory?>(null) }
+    val visibleQuests = remember(allQuests, selectedFilter) {
+        if (selectedFilter == null) allQuests else allQuests.filter { it.category == selectedFilter }
+    }
+    val completedCount = remember(allQuests) { allQuests.count { it.isCompleted } }
+
     val cacheWindow = remember { LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0.2f) }
-    val listState = rememberLazyListState(cacheWindow = cacheWindow)
+    val listState = rememberLazyListState()
 
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
+        cacheWindow = cacheWindow,
     ) {
         item(key = "statsHeader") {
             Column(
@@ -92,6 +119,13 @@ fun StatisticsScreen(
                 )
             }
         }
+        item(key = "levelCard") {
+            PlayerLevelCard(
+                levelInfo = levelInfo,
+                completedCount = completedCount,
+                totalCount = allQuests.size,
+            )
+        }
         item(key = "recordSummary") {
             RecordSummary(
                 winRate = winRate,
@@ -101,6 +135,65 @@ fun StatisticsScreen(
                 winStreak = stats.winStreak,
                 bestStreak = stats.bestStreak,
             )
+        }
+        item(key = "personalBests") {
+            PersonalBestsSection(strings = strings)
+        }
+        item(key = "questsHeader") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = strings.questsTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        Text(String.format(strings.questsCompletedFmt, completedCount, allQuests.size))
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = selectedFilter == null,
+                        onClick = { selectedFilter = null },
+                        label = { Text(strings.questsFilterAll) },
+                    )
+                    FilterChip(
+                        selected = selectedFilter == QuestCategory.DAILY,
+                        onClick = { selectedFilter = QuestCategory.DAILY },
+                        label = { Text(strings.questsFilterDaily) },
+                    )
+                    FilterChip(
+                        selected = selectedFilter == QuestCategory.WEEKLY,
+                        onClick = { selectedFilter = QuestCategory.WEEKLY },
+                        label = { Text(strings.questsFilterWeekly) },
+                    )
+                    FilterChip(
+                        selected = selectedFilter == QuestCategory.CAREER,
+                        onClick = { selectedFilter = QuestCategory.CAREER },
+                        label = { Text(strings.questsFilterCareer) },
+                    )
+                }
+            }
+        }
+        itemsIndexed(
+            items = visibleQuests,
+            key = { _, quest -> "quest_${quest.id}" },
+            contentType = { _, _ -> "questRow" },
+        ) { _, quest ->
+            QuestCard(quest = quest, strings = strings)
         }
         if (perGameCounts.isNotEmpty()) {
             item(key = "gameBreakdownHeader") {
@@ -153,6 +246,254 @@ fun StatisticsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun PersonalBestsSection(strings: AppStrings) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isUk = strings.navPlay == "Грати"
+    val records = remember(context) {
+        listOf(
+            com.example.cardgames.CardGameId.SOLITAIRE,
+            com.example.cardgames.CardGameId.FREECELL,
+            com.example.cardgames.CardGameId.SPIDER,
+        ).map { com.example.data.PersonalBestsManager.getBest(context, it) }
+    }
+    if (records.all { it.winsCount == 0 && it.bestMoves == 0 && !it.dailyCompletedToday }) return
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = ExpressiveCorners.Large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = if (isUk) "Особисті рекорди (пасьянси)" else "Personal bests (solitaires)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            records.forEach { rec ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = rec.gameId.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (rec.dailyCompletedToday) {
+                            Badge(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            ) {
+                                Text(if (isUk) "День ✓" else "Daily ✓")
+                            }
+                        }
+                        val meta = buildList {
+                            if (rec.bestMoves > 0) add(if (isUk) "мін. ${rec.bestMoves} х." else "best ${rec.bestMoves}")
+                            if (rec.winsCount > 0) add(if (isUk) "${rec.winsCount} пер." else "${rec.winsCount}W")
+                        }.joinToString(" · ")
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerLevelCard(
+    levelInfo: PlayerLevelInfo,
+    completedCount: Int,
+    totalCount: Int,
+) {
+    val strings = LocalAppStrings.current
+    val animatedXp by animateFloatAsState(
+        targetValue = levelInfo.progress,
+        animationSpec = tween(durationMillis = MotionScale.durationMs(480)),
+        label = "playerXpProgress",
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = ExpressiveCorners.ExtraLarge,
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Column {
+                        Text(
+                            text = String.format(strings.levelFmt, levelInfo.level),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = String.format(strings.xpProgressFmt, levelInfo.currentLevelXp, levelInfo.nextLevelXp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                        )
+                    }
+                }
+                Badge(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Text(String.format(strings.questsCompletedFmt, completedCount, totalCount))
+                }
+            }
+            LinearProgressIndicator(
+                progress = { animatedXp },
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuestCard(
+    quest: QuestProgress,
+    strings: AppStrings,
+) {
+    val icon: ImageVector = when (quest.iconType) {
+        QuestIconType.FLAME -> Icons.Default.LocalFireDepartment
+        QuestIconType.CALENDAR -> Icons.Default.CalendarToday
+        QuestIconType.TROPHY -> Icons.Default.EmojiEvents
+        QuestIconType.STAR -> Icons.Default.Star
+        QuestIconType.BOLT -> Icons.Default.Bolt
+        QuestIconType.EXPLORE -> Icons.Default.Explore
+    }
+    val categoryLabel = when (quest.category) {
+        QuestCategory.DAILY -> strings.questsFilterDaily
+        QuestCategory.WEEKLY -> strings.questsFilterWeekly
+        QuestCategory.CAREER -> strings.questsFilterCareer
+    }
+    val (title, desc) = resolveQuestText(quest.titleKey, quest.descKey, strings)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = ExpressiveCorners.Large,
+        color = if (quest.isCompleted) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = if (quest.isCompleted) Icons.Default.CheckCircle else icon,
+                    contentDescription = null,
+                    tint = if (quest.isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "$categoryLabel · $desc",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Badge(
+                    containerColor = if (quest.isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = if (quest.isCompleted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiaryContainer,
+                ) {
+                    Text(if (quest.isCompleted) strings.dailyDone else "+${quest.xpReward} XP")
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                LinearProgressIndicator(
+                    progress = { quest.progress },
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+                Text(
+                    text = "${quest.current}/${quest.target}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private fun resolveQuestText(titleKey: String, descKey: String, s: AppStrings): Pair<String, String> = when (titleKey) {
+    "q_daily_play2" -> s.qDailyPlay2 to s.qDailyPlay2Desc
+    "q_daily_win1" -> s.qDailyWin1 to s.qDailyWin1Desc
+    "q_daily_durak" -> s.qDailyDurak to s.qDailyDurakDesc
+    "q_daily_other" -> s.qDailyOther to s.qDailyOtherDesc
+    "q_daily_tough" -> s.qDailyTough to s.qDailyToughDesc
+    "q_week_play5" -> s.qWeekPlay5 to s.qWeekPlay5Desc
+    "q_week_win3" -> s.qWeekWin3 to s.qWeekWin3Desc
+    "q_week_variety2" -> s.qWeekVariety2 to s.qWeekVariety2Desc
+    "q_week_durak2" -> s.qWeekDurak2 to s.qWeekDurak2Desc
+    "q_week_rounds10" -> s.qWeekRounds10 to s.qWeekRounds10Desc
+    "q_week_multi2" -> s.qWeekMulti2 to s.qWeekMulti2Desc
+    "ach_first_win" -> s.achFirstWin to s.achFirstWinDesc
+    "q_career_games5" -> s.qCareerGames5 to s.qCareerGames5Desc
+    "ach_games10" -> s.achGames10 to s.achGames10Desc
+    "q_career_games25" -> s.qCareerGames25 to s.qCareerGames25Desc
+    "q_career_wins10" -> s.qCareerWins10 to s.qCareerWins10Desc
+    "ach_wins25" -> s.achWins25 to s.achWins25Desc
+    "ach_streak3" -> s.achStreak3 to s.achStreak3Desc
+    "ach_streak5" -> s.achStreak5 to s.achStreak5Desc
+    "ach_all_rounder" -> s.achAllRounder to s.achAllRounderDesc
+    "q_career_explorer5" -> s.qCareerExplorer5 to s.qCareerExplorer5Desc
+    "q_career_hard1" -> s.qCareerHard1 to s.qCareerHard1Desc
+    "q_career_rounds30" -> s.qCareerRounds30 to s.qCareerRounds30Desc
+    else -> titleKey to descKey
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -217,7 +558,7 @@ private fun RecordSummary(
                     Text(strings.statsWinRate, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(String.format(strings.statsOfFmt, wins, games), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
-                LinearWavyProgressIndicator(
+                LinearProgressIndicator(
                     progress = { animatedProgress },
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.primary,

@@ -66,6 +66,7 @@ class P2pSessionManager(
                 if (context != null) BluetoothP2pTransport(context) else LocalLoopbackP2pTransport()
             P2pTransportKind.NEARBY_CONNECTIONS -> NearbyConnectionsTransport()
             P2pTransportKind.LOCAL_LOOPBACK -> LocalLoopbackP2pTransport()
+            P2pTransportKind.INTERNET_RELAY -> OnlineSocketTransport()
         }
         val peers = (transport as? BluetoothP2pTransport)?.bondedPeers().orEmpty()
         _snapshot.update {
@@ -77,6 +78,15 @@ class P2pSessionManager(
                 lastError = null,
             )
         }
+    }
+
+
+    fun setOnlineEndpoint(endpoint: String) {
+        (transport as? OnlineSocketTransport)?.setTargetEndpoint(endpoint)
+    }
+
+    fun activeEndpoint(): String {
+        return (transport as? OnlineSocketTransport)?.localEndpoint().orEmpty()
     }
 
     fun refreshBluetoothPeers() {
@@ -126,6 +136,7 @@ class P2pSessionManager(
             when (val current = transport) {
                 is WifiDirectP2pTransport -> current.setTargetHostAddress(targetAddress)
                 is BluetoothP2pTransport -> current.selectTargetDevice(targetAddress)
+                is OnlineSocketTransport -> current.setTargetEndpoint(targetAddress)
             }
         }
         transport.joinHost(normalizedId) { envelope ->

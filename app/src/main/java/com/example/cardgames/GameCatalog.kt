@@ -1,5 +1,7 @@
 package com.example.cardgames
 
+import androidx.compose.runtime.Immutable
+
 enum class CardGameId(
     val title: String,
     val description: String,
@@ -70,6 +72,48 @@ enum class CardGameId(
         maxPlayers = 4,
         status = GameAvailability.PLAYABLE_NEW,
     ),
+    FREECELL(
+        title = "FreeCell",
+        description = "Open-deck strategy solitaire with 4 free cells and 4 foundations.",
+        minPlayers = 1,
+        maxPlayers = 1,
+        status = GameAvailability.PLAYABLE_NEW,
+    ),
+    SPIDER(
+        title = "Spider Solitaire",
+        description = "Classic 1-suit Spider: build 8 complete King-to-Ace runs.",
+        minPlayers = 1,
+        maxPlayers = 1,
+        status = GameAvailability.PLAYABLE_NEW,
+    ),
+    DEBERTZ(
+        title = "Debertz",
+        description = "Classic Ukrainian 2-player trick game with 32 cards and Belote bonus.",
+        minPlayers = 2,
+        maxPlayers = 2,
+        status = GameAvailability.PLAYABLE_NEW,
+    ),
+    THOUSAND(
+        title = "Thousand (1000)",
+        description = "Classic 3-player bidding game with 24 cards, talon, and marriages.",
+        minPlayers = 3,
+        maxPlayers = 3,
+        status = GameAvailability.PLAYABLE_NEW,
+    ),
+    RUMMY(
+        title = "Rummy 500",
+        description = "Draw, meld sets and runs, and reach 500 points first.",
+        minPlayers = 2,
+        maxPlayers = 2,
+        status = GameAvailability.PLAYABLE_NEW,
+    ),
+    TEXAS_HOLDEM(
+        title = "Texas Hold'em",
+        description = "Heads-up classic poker with full 5-card hand evaluator.",
+        minPlayers = 2,
+        maxPlayers = 2,
+        status = GameAvailability.PLAYABLE_NEW,
+    ),
 }
 
 enum class GameType(val title: String, val description: String) {
@@ -92,6 +136,7 @@ enum class MatchMode {
     INTERNET_P2P,
 }
 
+@Immutable
 data class GameLaunchRequest(
     val gameId: CardGameId,
     val matchMode: MatchMode,
@@ -120,6 +165,12 @@ object CardGameCatalog {
         CardGameId.HEARTS,
         CardGameId.SPADES,
         CardGameId.SOLITAIRE,
-        CardGameId.LAST_CARD -> listOf(GameType.STANDARD)
+        CardGameId.LAST_CARD,
+        CardGameId.FREECELL,
+        CardGameId.SPIDER,
+        CardGameId.DEBERTZ,
+        CardGameId.THOUSAND,
+        CardGameId.RUMMY,
+        CardGameId.TEXAS_HOLDEM -> listOf(GameType.STANDARD)
     }
 }

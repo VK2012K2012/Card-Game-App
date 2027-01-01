@@ -5,6 +5,7 @@ enum class P2pTransportKind {
     BLUETOOTH,
     NEARBY_CONNECTIONS,
     LOCAL_LOOPBACK,
+    INTERNET_RELAY,
 }
 
 enum class P2pConnectionState {

@@ -116,8 +116,8 @@ class GoFishEngine {
         val maxBooks = players.maxOfOrNull { it.books } ?: 0
         val leaders = players.indices.filter { players[it].books == maxBooks }
         val winner = leaders.firstOrNull()
-        val resultMessage = if (leaders.size == 1) {
-            "${players[winner!!].name} wins with $maxBooks book(s)"
+        val resultMessage = if (leaders.size == 1 && winner != null) {
+            "${players[winner].name} wins with $maxBooks book(s)"
         } else {
             "Tie: ${leaders.joinToString { players[it].name }} with $maxBooks book(s)"
         }

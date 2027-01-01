@@ -1,6 +1,7 @@
 package com.example.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "game_stats")
@@ -17,7 +18,13 @@ data class GameStatsEntity(
     val lastPlayedGame: String = "",
 )
 
-@Entity(tableName = "match_history")
+@Entity(
+    tableName = "match_history",
+    indices = [
+        Index(value = ["timestamp"]),
+        Index(value = ["gameType"]),
+    ],
+)
 data class MatchHistoryEntity(
     @PrimaryKey(autoGenerate = true) val matchId: Long = 0,
     val timestamp: Long = System.currentTimeMillis(),
