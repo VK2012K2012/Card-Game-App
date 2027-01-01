@@ -4,7 +4,20 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# Room ships its own consumer keep rules for generated implementations & DAOs.
+# Room discovers generated _Impl database classes through their no-arg constructor at runtime.
+-keep class * extends androidx.room.RoomDatabase {
+    public <init>();
+}
+-keep @androidx.room.Database class * {
+    public <init>();
+}
+
+# Preserve P2P message type enum names for wire serialization.
+-keepclassmembers enum com.example.multiplayer.P2pMessageType {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Only keep pure-Kotlin reflection/wire models that R8 cannot infer.
 -keep class com.example.multiplayer.P2pEnvelope { *; }
 -keep class com.example.multiplayer.P2pEnvelope$Companion { *; }

@@ -152,6 +152,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crashPrefs = getSharedPreferences("crash_guard_prefs", Context.MODE_PRIVATE)
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val trace = android.util.Log.getStackTraceString(throwable).take(6000)
+                crashPrefs.edit().putString("last_crash", "${throwable::class.java.name}: ${throwable.message}\n\n$trace").commit()
+            }
+            previousHandler?.uncaughtException(thread, throwable)
+        }
+        val lastCrash = crashPrefs.getString("last_crash", null)
+        if (!lastCrash.isNullOrBlank()) {
+            crashPrefs.edit().remove("last_crash").apply()
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Previous Crash Log")
+                .setMessage(lastCrash.take(3500))
+                .setPositiveButton("Copy") { _, _ ->
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("Crash Log", lastCrash))
+                }
+                .setNegativeButton("Continue") { _, _ -> recreate() }
+                .setCancelable(false)
+                .show()
+            return
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),

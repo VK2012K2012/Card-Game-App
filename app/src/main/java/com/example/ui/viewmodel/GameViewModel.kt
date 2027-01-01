@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -34,9 +35,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     val statsFlow: StateFlow<GameStatsEntity> = repository.stats
         .map { it ?: GameStatsEntity() }
+        .catch { emit(GameStatsEntity()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GameStatsEntity())
 
     val historyFlow: StateFlow<List<MatchHistoryEntity>> = repository.matchHistory
+        .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _gameState = MutableStateFlow(DurakGameState())
